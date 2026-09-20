@@ -1,0 +1,47 @@
+AOS weeks 0-3 readiness check
+time: 2026-09-20T11:28:12-04:00   group: 1
+
+===== 1. Host & OS =====
+  host:                  6A-20.arc.kent.edu
+  user:                  atrautzs_stu (uid=1910898249)
+
+$ uname -r
+  6.8.0-138-generic
+  os:                    Ubuntu 24.04.4 LTS
+
+===== 2. GPU & driver =====
+
+$ nvidia-smi --query-gpu=index,name,driver_version,compute_mode,mig.mode.current,memory.total --format=csv
+  index, name, driver_version, compute_mode, mig.mode.current, memory.total [MiB]
+  0, NVIDIA A40, 580.173.02, Default, [N/A], 46068 MiB
+  cuda:                  13.0
+
+===== 3. cgroup v2 (M1 caps) =====
+  unified:               cgroup2fs  (want cgroup2fs)
+  delegated:             cpu memory pids  (want cpu memory pids)
+
+===== 4. Podman + Quadlet =====
+
+$ podman --version  (not found)
+  quadlet:               not found (ships with podman)
+
+===== 5. CDI GPU (nvidia.com/gpu) =====
+
+$ nvidia-ctk cdi list  (not found)
+  cdi-spec:              no /etc/cdi or /var/run/cdi
+
+===== 6. Storage =====
+  /models:               not mounted
+  /scratch/aos/g1:       not present
+
+===== 7. Port block =====
+  block 31000-31999:     free
+
+===== 8. Git & Python (M3) =====
+
+$ git --version
+  git version 2.43.0
+  git-user:              <unset>
+
+$ python3 --version
+  Python 3.12.3
