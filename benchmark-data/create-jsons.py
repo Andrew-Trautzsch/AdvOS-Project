@@ -1,0 +1,135 @@
+#!/usr/bin/env python3
+import argparse
+import json
+import random
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parent
+
+
+def read_json(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def parse_gsm8k(path):
+    """Normalize a raw GSM8K JSON array or JSONL file without changing questions."""
+    if path.suffix.lower() == ".jsonl":
+        records = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()
+                   if line.strip()]
+    else:
+        records = read_json(path)
+    if not isinstance(records, list) or not records:
+        raise ValueError("GSM8K input must be a nonempty JSON array or JSONL file")
+
+    questions = []
+    for index, record in enumerate(records):
+        if not isinstance(record, dict):
+            raise ValueError(f"GSM8K record {index} must be an object")
+        question = record.get("question")
+        answer = record.get("answer")
+        if not isinstance(question, str) or not question.strip():
+            raise ValueError(f"GSM8K record {index} has no question text")
+        if not isinstance(answer, str) or "####" not in answer:
+            raise ValueError(f"GSM8K record {index} has no answer with a #### final-answer marker")
+        final_answer = answer.rsplit("####", 1)[1].strip()
+        if not final_answer:
+            raise ValueError(f"GSM8K record {index} has an empty final answer")
+        questions.append({
+            "question-id": f"gsm8k-{index}",
+            "source-index": index,
+            "prompt-text": question,
+            "evaluation": {
+                "type": "numeric-answer",
+                "reference-answer": final_answer,
+                "reference-solution": answer,
+            },
+        })
+    return questions
+
+
+def select_system_prompt(path, size):
+    entries = read_json(path)
+    if not isinstance(entries, list):
+        raise ValueError("System prompts file must be a JSON array")
+    matches = [entry for entry in entries
+               if isinstance(entry, dict) and entry.get("system-prompt-size") == size]
+    if len(matches) != 1:
+        raise ValueError(f"Expected exactly one system prompt with size '{size}', found {len(matches)}")
+    text = matches[0].get("prompt-text")
+    if not isinstance(text, str) or not text.strip():
+        raise ValueError(f"System prompt '{size}' has no prompt-text")
+    return {"system-prompt-size": size, "word-count": len(text.split()), "prompt-text": text}
+
+
+def arguments():
+    parser = argparse.ArgumentParser(description=__doc__,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--num-sets", type=int, default=25,
+                        help="Number of conversation sets (default: 25)")
+    parser.add_argument("--min-subset-size", type=int, default=5,
+                        help="Minimum questions per set, inclusive (default: 5)")
+    parser.add_argument("--max-subset-size", type=int, default=10,
+                        help="Maximum questions per set, inclusive (default: 10)")
+    parser.add_argument("--system-prompt-size", choices=("small", "medium", "large", "verylarge"),
+                        default="small", help="System prompt to select (default: small)")
+    parser.add_argument("--seed", type=int, default=42,
+                        help="Sampling seed (default: 42)")
+    parser.add_argument("--input", type=Path, default=ROOT / "raw-benchmarks/gsm8k.json",
+                        help="Raw GSM8K JSON or JSONL path")
+    parser.add_argument("--system-prompts", type=Path, default=ROOT / "system-prompts.json",
+                        help="System prompts JSON path")
+    parser.add_argument("--output", type=Path, default=ROOT / "generated-benchmarks/gsm8k-sessions.json",
+                        help="Output JSON path (overwritten if it exists)")
+    args = parser.parse_args()
+    if args.num_sets < 1:
+        parser.error("--num-sets must be at least 1")
+    if not 1 <= args.min_subset_size <= args.max_subset_size:
+        parser.error("Require 1 <= --min-subset-size <= --max-subset-size")
+    return parser, args
+
+
+def main():
+    parser, args = arguments()
+    try:
+        if args.output.resolve() in (args.input.resolve(), args.system_prompts.resolve()):
+            raise ValueError("Output must not overwrite either input file")
+        questions = parse_gsm8k(args.input)
+        system_prompt = select_system_prompt(args.system_prompts, args.system_prompt_size)
+        if args.max_subset_size > len(questions):
+            raise ValueError(f"Maximum subset size {args.max_subset_size} exceeds the "
+                             f"{len(questions)} available questions")
+
+        rng = random.Random(args.seed)
+        sessions = []
+        for index in range(args.num_sets):
+            count = rng.randint(args.min_subset_size, args.max_subset_size)
+            turns = [{"turn": turn, **question}
+                     for turn, question in enumerate(rng.sample(questions, count), start=1)]
+            sessions.append({"session-id": f"gsm8k-session-{index + 1:03d}",
+                             "turn-count": count, "turns": turns})
+
+        result = {
+            "benchmark": "gsm8k",
+            "sampling-seed": args.seed,
+            "num-sets": args.num_sets,
+            "min-subset-size": args.min_subset_size,
+            "max-subset-size": args.max_subset_size,
+            "system-prompt": system_prompt,
+            "sessions": sessions,
+        }
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n",
+                               encoding="utf-8")
+    except (OSError, ValueError) as error:
+        parser.error(str(error))
+
+    total = sum(session["turn-count"] for session in sessions)
+    print(f"Created {len(sessions)} sets with {total} questions total "
+          f"({args.min_subset_size}–{args.max_subset_size} per set).")
+    print(f"System prompt: {args.system_prompt_size}; seed: {args.seed}")
+    print(f"Output: {args.output.resolve()}")
+
+
+if __name__ == "__main__":
+    main()
