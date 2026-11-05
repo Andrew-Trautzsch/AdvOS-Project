@@ -1,0 +1,60 @@
+{
+  "gsm8k.json": {
+    "records": 1319,
+    "prompt_field": "question",
+    "sources": [
+      "https://raw.githubusercontent.com/openai/grade-school-math/master/grade_school_math/data/test.jsonl"
+    ],
+    "sha256": "fd94c17a7333aac430b2f4e6ff58ef136f27290e613a84cda0699be60d5dc79c"
+  },
+  "bbh.json": {
+    "records": 6511,
+    "prompt_field": "input",
+    "sources": [
+      "https://raw.githubusercontent.com/suzgunmirac/BIG-Bench-Hard/main/bbh/boolean_expressions.json",
+      "https://raw.githubusercontent.com/suzgunmirac/BIG-Bench-Hard/main/bbh/causal_judgement.json",
+      "https://raw.githubusercontent.com/suzgunmirac/BIG-Bench-Hard/main/bbh/date_understanding.json",
+      "https://raw.githubusercontent.com/suzgunmirac/BIG-Bench-Hard/main/bbh/disambiguation_qa.json",
+      "https://raw.githubusercontent.com/suzgunmirac/BIG-Bench-Hard/main/bbh/dyck_languages.json",
+      "https://raw.githubusercontent.com/suzgunmirac/BIG-Bench-Hard/main/bbh/formal_fallacies.json",
+      "https://raw.githubusercontent.com/suzgunmirac/BIG-Bench-Hard/main/bbh/geometric_shapes.json",
+      "https://raw.githubusercontent.com/suzgunmirac/BIG-Bench-Hard/main/bbh/hyperbaton.json",
+      "https://raw.githubusercontent.com/suzgunmirac/BIG-Bench-Hard/main/bbh/logical_deduction_five_objects.json",
+      "https://raw.githubusercontent.com/suzgunmirac/BIG-Bench-Hard/main/bbh/logical_deduction_seven_objects.json",
+      "https://raw.githubusercontent.com/suzgunmirac/BIG-Bench-Hard/main/bbh/logical_deduction_three_objects.json",
+      "https://raw.githubusercontent.com/suzgunmirac/BIG-Bench-Hard/main/bbh/movie_recommendation.json",
+      "https://raw.githubusercontent.com/suzgunmirac/BIG-Bench-Hard/main/bbh/multistep_arithmetic_two.json",
+      "https://raw.githubusercontent.com/suzgunmirac/BIG-Bench-Hard/main/bbh/navigate.json",
+      "https://raw.githubusercontent.com/suzgunmirac/BIG-Bench-Hard/main/bbh/object_counting.json",
+      "https://raw.githubusercontent.com/suzgunmirac/BIG-Bench-Hard/main/bbh/penguins_in_a_table.json",
+      "https://raw.githubusercontent.com/suzgunmirac/BIG-Bench-Hard/main/bbh/reasoning_about_colored_objects.json",
+      "https://raw.githubusercontent.com/suzgunmirac/BIG-Bench-Hard/main/bbh/ruin_names.json",
+      "https://raw.githubusercontent.com/suzgunmirac/BIG-Bench-Hard/main/bbh/salient_translation_error_detection.json",
+      "https://raw.githubusercontent.com/suzgunmirac/BIG-Bench-Hard/main/bbh/snarks.json",
+      "https://raw.githubusercontent.com/suzgunmirac/BIG-Bench-Hard/main/bbh/sports_understanding.json",
+      "https://raw.githubusercontent.com/suzgunmirac/BIG-Bench-Hard/main/bbh/temporal_sequences.json",
+      "https://raw.githubusercontent.com/suzgunmirac/BIG-Bench-Hard/main/bbh/tracking_shuffled_objects_five_objects.json",
+      "https://raw.githubusercontent.com/suzgunmirac/BIG-Bench-Hard/main/bbh/tracking_shuffled_objects_seven_objects.json",
+      "https://raw.githubusercontent.com/suzgunmirac/BIG-Bench-Hard/main/bbh/tracking_shuffled_objects_three_objects.json",
+      "https://raw.githubusercontent.com/suzgunmirac/BIG-Bench-Hard/main/bbh/web_of_lies.json",
+      "https://raw.githubusercontent.com/suzgunmirac/BIG-Bench-Hard/main/bbh/word_sorting.json"
+    ],
+    "sha256": "8d8b3a49b7a5efabd90f4abb97487e639710c026594e1827c7c1592a0e3c404a"
+  },
+  "ifeval.json": {
+    "records": 541,
+    "prompt_field": "prompt",
+    "sources": [
+      "https://raw.githubusercontent.com/google-research/google-research/master/instruction_following_eval/data/input_data.jsonl"
+    ],
+    "sha256": "0555b7696c747b87b4c1dac17078cefa81f3ec5173b086fb424cf10c4eeb780c"
+  },
+  "humaneval.json": {
+    "records": 164,
+    "prompt_field": "prompt",
+    "sources": [
+      "https://raw.githubusercontent.com/openai/human-eval/master/data/HumanEval.jsonl.gz"
+    ],
+    "sha256": "e503982e3647e8742556a7600eb6c54f99cae94d75bd01a2a961e5a9a552d48d"
+  }
+}
