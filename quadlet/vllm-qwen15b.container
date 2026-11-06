@@ -1,0 +1,41 @@
+# vllm-qwen15b.container — rootless Podman Quadlet unit (group Mars / g1)
+# Same server as scripts/start_vllm.sh with the smoke-test model.
+#
+# Install : mkdir -p ~/.config/containers/systemd
+#           cp quadlet/vllm-qwen15b.container ~/.config/containers/systemd/
+# Activate: systemctl --user daemon-reload && systemctl --user start vllm-qwen15b
+# Status  : systemctl --user status vllm-qwen15b ; podman logs -f vllm-qwen15b
+# Stop    : systemctl --user stop vllm-qwen15b
+#
+# Before relying on this, check which podman the generated unit uses:
+#   systemctl --user cat vllm-qwen15b | grep ExecStart
+# It must be the 6.x podman; 4.9.3 cannot read the CDI spec.
+
+[Unit]
+Description=vLLM Qwen2.5-1.5B (rootless podman, CDI GPU 0, port 31000)
+
+[Container]
+ContainerName=vllm-qwen15b
+Image=docker.io/vllm/vllm-openai:v0.29.0
+AddDevice=nvidia.com/gpu=0
+# Host networking: no pasta needed, and the server binds 127.0.0.1:31000 only.
+Network=host
+# cgroup v2 caps (node has ~9.6 GB RAM, 10 CPUs) + shared memory for vLLM.
+PodmanArgs=--ipc=host --memory 8g --cpus 8 --pids-limit 4096
+Volume=%h/Mars/AdvOS-Project/cache/huggingface:/root/.cache/huggingface
+Volume=%h/Mars/AdvOS-Project/cache/vllm:/root/.cache/vllm
+Environment=VLLM_USE_FLASHINFER_SAMPLER=0
+Exec=--model Qwen/Qwen2.5-1.5B-Instruct \
+     --served-model-name qwen25-1.5b \
+     --host 127.0.0.1 \
+     --port 31000 \
+     --dtype bfloat16 \
+     --max-model-len 4096 \
+     --gpu-memory-utilization 0.50 \
+     --no-enable-prefix-caching \
+     --generation-config vllm \
+     --seed 42
+
+[Service]
+Restart=no
+TimeoutStartSec=900
