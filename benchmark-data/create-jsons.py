@@ -1,11 +1,21 @@
 #!/usr/bin/env python3
+"""Sample GSM8K sets and write runner-ready fixed-reference-history JSONL.
+
+Each line is one request. Previous answers are fixed references; the current
+answer stays outside messages for grading. No model inference is performed.
+"""
+
 import argparse
 import json
 import random
+import sys
+import tempfile
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT.parent))
+from evaluators.gsm8k import get_gold, prepare_items
 
 
 def read_json(path):
@@ -79,13 +89,15 @@ def arguments():
                         help="Raw GSM8K JSON or JSONL path")
     parser.add_argument("--system-prompts", type=Path, default=ROOT / "system-prompts.json",
                         help="System prompts JSON path")
-    parser.add_argument("--output", type=Path, default=ROOT / "generated-benchmarks/gsm8k-sessions.json",
-                        help="Output JSON path (overwritten if it exists)")
+    parser.add_argument("--output", type=Path, default=ROOT / "generated-benchmarks/gsm8k-sessions.jsonl",
+                        help="Output JSONL path (overwritten if it exists)")
     args = parser.parse_args()
     if args.num_sets < 1:
         parser.error("--num-sets must be at least 1")
     if not 1 <= args.min_subset_size <= args.max_subset_size:
         parser.error("Require 1 <= --min-subset-size <= --max-subset-size")
+    if args.output.suffix.lower() != ".jsonl":
+        parser.error("--output must end in .jsonl")
     return parser, args
 
 
@@ -118,14 +130,32 @@ def main():
             "system-prompt": system_prompt,
             "sessions": sessions,
         }
+        # Use the evaluator's conversion so prompt instructions and reference
+        # histories stay consistent with scoring. Materialize before writing:
+        # invalid input must not leave a partially generated workload.
+        items = list(prepare_items(result, history="reference"))
+        for item in items:
+            item["task"] = "gsm8k"
+            item["gold_answer"] = get_gold(item)
+            item["sampling_seed"] = args.seed
+            item["system_prompt_word_count"] = system_prompt["word-count"]
+        lines = "".join(json.dumps(item, ensure_ascii=False) + "\n" for item in items)
         args.output.parent.mkdir(parents=True, exist_ok=True)
-        args.output.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n",
-                               encoding="utf-8")
-    except (OSError, ValueError) as error:
+        temporary = None
+        try:
+            with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8",
+                                             dir=args.output.parent, delete=False) as output:
+                temporary = Path(output.name)
+                output.write(lines)
+            temporary.replace(args.output)
+        finally:
+            if temporary is not None:
+                temporary.unlink(missing_ok=True)
+    except (OSError, ValueError, TypeError) as error:
         parser.error(str(error))
 
     total = sum(session["turn-count"] for session in sessions)
-    print(f"Created {len(sessions)} sets with {total} questions total "
+    print(f"Created {len(sessions)} sets with {total} replay requests total "
           f"({args.min_subset_size}–{args.max_subset_size} per set).")
     print(f"System prompt: {args.system_prompt_size}; seed: {args.seed}")
     print(f"Output: {args.output.resolve()}")
