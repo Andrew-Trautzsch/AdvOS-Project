@@ -1,0 +1,338 @@
+=============================================================================
+ AOS Fall 2026 - Group Mars (g1) - Benchmark framework USAGE GUIDE
+ Rootless podman on node 6A-21.arc.kent.edu
+=============================================================================
+
+WHAT THIS IS
+------------
+The class benchmark framework (AOS_Benchmark_Student_FINAL.zip), ported from
+"sudo docker" to rootless podman so it follows the project PDF:
+  - rootless podman, no sudo
+  - GPU by CDI name: nvidia.com/gpu=0
+  - servers only on our port block 31000-31999
+  - cgroup v2 caps on the server container (memory / CPUs / processes)
+  - measurement runs take an exclusive GPU lock
+
+Two things run at the same time:
+  1. a SERVER  - an inference engine (vLLM or SGLang) holding a model on the GPU
+  2. a CLIENT  - sends prompts to the server, times every response, scores the
+                 answers, and writes results to results/
+
+All commands below are run from the project folder:
+    cd ~/Mars/AdvOS-Project
+
+
+-----------------------------------------------------------------------------
+1. WHAT IS IN THE ZIP
+-----------------------------------------------------------------------------
+
+Top level
+  USAGE.txt              This guide.
+  PORTING.md             Every change made to the class framework, why, and
+                         what is still blocked (needs staff).
+  FRAMEWORK_README.md    The class framework's original README (renamed so it
+                         doesn't overwrite our repo README). Some commands in
+                         it still refer to the class setup; use this guide.
+  FRAMEWORK_VERSION.txt  Class framework version (FINAL, 2026-09-24).
+  .gitignore             Keeps cache/ and other large files out of git.
+
+scripts/  (the tools you run)
+  aos_env.sh             Group settings in one place: group 1, port 31000,
+                         GPU 0, caps (8 GB RAM, 8 CPUs, 4096 processes).
+                         Also holds the AppArmor workaround (see section 8).
+                         Sourced by the other scripts; not run directly.
+  start_vllm.sh          Start a vLLM server for any model.
+  start_sglang.sh        Start an SGLang server for any model.
+  stop_server.sh         Stop a server and show the GPU is free.
+  run_experiment.sh      One benchmark run at one concurrency. Records GPU
+                         samples and the run "witness" (versions, load, etc.).
+  run_full_sweep.sh      Many runs: several concurrencies x repetitions, in
+                         randomized order, then one combined summary CSV.
+  gpu_lock.sh            Exclusive GPU lock shared by all teammates. A second
+                         locked run is REFUSED (exit 75). Stand-in for the
+                         course's "aosrun measure" until it is installed.
+  run_bench.py           The benchmark client itself (runs inside a container).
+                         Generic - do not edit it for one workload.
+  summarize_results.py   Print error counts, accuracy and latency percentiles
+                         for one results CSV.
+  summarize_gpu.py       Print mean/max GPU utilization, VRAM, power, temp.
+  collect_sweep_summaries.py
+                         Combine all run summaries of a sweep into one CSV
+                         (run_full_sweep.sh calls this for you).
+  validate_package.sh    Quick syntax check of all scripts.
+
+docker/
+  Dockerfile.benchmark   Builds the client image aos-benchmark:2.0
+                         (Python 3.12 + aiohttp).
+
+bench/  (prompt sets)
+  smoke_gsm8k.jsonl      5 tiny math questions for smoke tests.
+
+evaluators/  (how prompts are built and answers are scored)
+  gsm8k.py               Complete example evaluator for math answers.
+
+quadlet/
+  vllm-qwen15b.container Podman Quadlet (systemd user unit) for the smoke
+                         vLLM server. M1 artifact. Written for one model.
+
+config/
+  storage.conf           Template that moves podman's image storage to /data.
+
+docs/  (class documentation)
+  EVALUATOR_CONTRACT.md  The rules for writing an evaluator. READ THIS before
+                         adding a workload.
+  STUDENT_EVALUATOR_RULES.md  Checklist for adding a benchmark.
+  FINAL_FRAMEWORK_NOTES.md    What to change per model / workload / sweep.
+  COPY_PASTE_COMMANDS.md      Class example commands (updated for podman).
+  6A20_Environment_Setup_Guide.docx
+  AOS_Student_Full_Sweep_Instructions.docx
+                         Class guides written for the old sudo-docker setup.
+                         Useful background; the project PDF wins on conflicts.
+
+Created when you run things (not in the zip)
+  results/               Output of every run (see section 6).
+  logs/                  Server/run logs you save with "tee".
+  cache -> /data/<you>/aos-cache   Model downloads (symlink, see section 2).
+
+
+-----------------------------------------------------------------------------
+2. ONE-TIME SETUP (each teammate, on 6A-21)
+-----------------------------------------------------------------------------
+
+Your home folder is on the node's small root disk (about 11 GB free). Pulling
+the vLLM image there could fill the disk for everyone. Use /data instead.
+
+a) Copy the zip to the node (PowerShell on your PC):
+     scp Mars_framework_podman.zip <you>@6A-21.arc.kent.edu:~/Mars/AdvOS-Project/
+
+b) Unzip and check:
+     cd ~/Mars/AdvOS-Project
+     python3 -m zipfile -e Mars_framework_podman.zip .
+     chmod u+x scripts/*.sh scripts/*.py
+     ./scripts/validate_package.sh            # expect: Static validation passed.
+
+c) Put podman storage and model downloads on /data:
+     mkdir -p /data/$USER/containers /data/$USER/aos-cache ~/.config/containers
+     chmod 700 /data/$USER
+     sed "s|<BIG_DISK_DIR>|/data/$USER|" config/storage.conf > ~/.config/containers/storage.conf
+     ln -s /data/$USER/aos-cache cache
+     /usr/bin/podman unshare true
+     podman info --format '{{.Store.GraphRoot}}'   # expect /data/<you>/containers/storage
+
+d) Build the client image (about a minute):
+     podman build --network=host -f docker/Dockerfile.benchmark -t aos-benchmark:2.0 .
+
+Each teammate has their own podman image storage, so each of you does a-d.
+
+
+-----------------------------------------------------------------------------
+3. SMOKE TEST (proves everything works)
+-----------------------------------------------------------------------------
+
+Terminal 1 - start the server. The FIRST time downloads the vLLM image and the
+model (can take 10-30 min, often silent). Wait for "Application startup
+complete". Leave this terminal open.
+
+  ./scripts/start_vllm.sh --model-id Qwen/Qwen2.5-1.5B-Instruct \
+    --served-model qwen25-1.5b --container-name vllm-qwen15b 2>&1 | tee logs/vllm-smoke.log
+
+  Check progress from another terminal:  watch -n 10 du -sh /data/$USER/containers
+  Do NOT Ctrl+C the server during the first download.
+
+Terminal 2 - check the server, then run the smoke test under the lock:
+
+  curl -s http://127.0.0.1:31000/v1/models        # should list qwen25-1.5b
+
+  ./scripts/gpu_lock.sh ./scripts/run_experiment.sh --engine vllm \
+    --server-container vllm-qwen15b --model-id Qwen/Qwen2.5-1.5B-Instruct \
+    --served-model qwen25-1.5b --workload gsm8k --input bench/smoke_gsm8k.jsonl \
+    --evaluator-file evaluators/gsm8k.py --concurrency 4 --max-tokens 256 \
+    --temperature 0 --seed 42 --tag smoke_c4 2>&1 | tee logs/smoke_c4.log
+
+  Success: "Request errors: 0", "Evaluation errors: 0", and
+           grep measurement_valid results/smoke_c4.meta.txt  ->  true
+
+When done:
+  ./scripts/stop_server.sh vllm-qwen15b           # GPU should show no processes
+
+
+-----------------------------------------------------------------------------
+4. RUNNING A REAL EXPERIMENT (a sweep)
+-----------------------------------------------------------------------------
+
+1) Start the server for your model (section 5) and wait for startup complete.
+
+2) Preview the plan without running anything (add --dry-run):
+
+  ./scripts/run_full_sweep.sh --engine vllm \
+    --server-container vllm-qwen15b --model-id Qwen/Qwen2.5-1.5B-Instruct \
+    --served-model qwen25-1.5b --workload gsm8k --input bench/smoke_gsm8k.jsonl \
+    --evaluator-file evaluators/gsm8k.py --concurrencies 1,4,8,16 \
+    --run-repetitions 3 --randomize-order --tag-prefix vllm_qwen15b_gsm8k --dry-run
+
+3) Run it for real under the lock: remove --dry-run and put
+   ./scripts/gpu_lock.sh  in front of the same command.
+
+Useful sweep options:
+  --concurrencies 1,4,8,16   concurrency levels (PDF default)
+  --run-repetitions 3        repeat the whole sweep (PDF: >= 3, on >= 2 days)
+  --randomize-order          shuffle run order (PDF requires randomized order)
+  --item-repetitions 5       repeat each prompt inside a run
+  --max-tokens 512           output length cap
+  --temperature 0            0 = reproducibility arm
+  --temperature 0.7 --top-p 0.9   quality arm (PDF defaults; don't mix arms in one plot)
+  --seed 42                  record and keep fixed
+  --cooldown-seconds 30      pause between runs
+  --tag-prefix NAME          names the output files; use a new one per experiment
+  --overwrite                replace existing results with the same name
+
+Measurement rules from the PDF to remember:
+  - Use the lock for any run you will report.
+  - Declare your SLO before collecting data.
+  - Runs with another program on the GPU are KEPT and marked
+    measurement_valid=false. Report them; don't delete them.
+  - Don't change driver settings (power caps, clocks, compute mode).
+
+
+-----------------------------------------------------------------------------
+5. CHANGING THE MODEL OR ENGINE
+-----------------------------------------------------------------------------
+
+Only the command arguments change. Use the SAME names on the server and the
+client command.
+
+  --model-id      Hugging Face model name, e.g. Qwen/Qwen3-8B
+  --served-model  short name clients use, e.g. qwen3-8b
+  --container-name / --server-container   e.g. vllm-qwen3-8b
+
+Example (8B model):
+  ./scripts/start_vllm.sh --model-id Qwen/Qwen3-8B --served-model qwen3-8b \
+    --container-name vllm-qwen3-8b --gpu-memory-utilization 0.85
+
+Server options worth knowing:
+  --gpu-memory-utilization 0.50  share of the A40's 46 GB vLLM may use.
+                                 0.50 fits small models; use ~0.85 for 8B+.
+                                 A 14B model will not fit at 0.50.
+  --max-model-len 4096           max context length (raise for long prompts)
+  --enable-prefix-caching        turn on prefix (KV) caching; off by default
+  --reasoning-parser NAME        for reasoning models, e.g. deepseek_r1
+  --memory 8g --cpus 8           container caps. The node has ~9.6 GB RAM, so
+                                 test that big models load under 8g.
+  --port 31000                   must be in 31000-31999 (others are refused)
+
+SGLang instead of vLLM:
+  use ./scripts/start_sglang.sh with the same arguments, and pass
+  --engine sglang to run_experiment.sh / run_full_sweep.sh.
+
+Only one server at a time: teammates share the GPU and port 31000.
+
+
+-----------------------------------------------------------------------------
+6. ADDING YOUR OWN PROMPTS (A WORKLOAD)
+-----------------------------------------------------------------------------
+
+Add two files; nothing else is edited:
+
+  bench/<name>.jsonl         one JSON object per line, e.g.
+     {"item_id": "q01", "task": "factual", "prompt": "...", "gold_answer": "..."}
+
+  evaluators/<name>.py       defines:
+     build_prompt(item)  -> the text sent to the model
+        OR build_messages(item) -> a chat list, e.g. a system prompt plus
+                                   earlier turns (fixed conversation history)
+     get_gold(item)      -> the reference answer
+     evaluate(item, model_answer) -> {"extracted_answer": ..., "correct": True/False}
+                            return "correct": "" for prompts that are rated by
+                            humans instead (summaries, safety, style)
+
+  Then pass:  --workload <name> --input bench/<name>.jsonl
+              --evaluator-file evaluators/<name>.py
+
+Copy evaluators/gsm8k.py as a starting point and read
+docs/EVALUATOR_CONTRACT.md. Test on ~10 known examples before a sweep.
+For a mixed suite (factual, reasoning, coding, ...) write ONE evaluator that
+chooses the scoring method from each item's "task" field.
+Never run model-generated code inside an evaluator.
+
+
+-----------------------------------------------------------------------------
+7. WHAT YOU GET (results/)
+-----------------------------------------------------------------------------
+
+Per run, named by its tag:
+  <tag>.csv            one row per request: prompt, model answer, gold,
+                       correct, TTFT, TPOT, end-to-end latency, token counts,
+                       finish reason, HTTP status, errors
+  <tag>.summary.json   run totals: accuracy, throughput, error counts, times
+  <tag>_gpu.csv        GPU samples every 200 ms: utilization, VRAM, power, temp
+  <tag>.meta.txt       the witness: host, GPU, driver, image IDs/digest,
+                       podman/toolkit versions, dataset/evaluator hashes,
+                       load average, /proc/pressure, throttle reasons,
+                       foreign GPU processes, measurement_valid
+
+Per sweep:
+  <tag-prefix>__sweep_summary.csv   one row per run, ready for plots
+
+Quick looks:
+  python3 scripts/summarize_results.py results/<tag>.csv
+  python3 scripts/summarize_gpu.py results/<tag>_gpu.csv
+
+KNOWN GAPS vs. the project PDF (not collected yet):
+  - per-token timestamps and inter-token latency (ITL) p50/p90/p99
+  - t_mono_ns + t_wall_iso on every CSV row (only a UTC time now)
+  - p90 (the summary prints p50/p95/p99)
+  - goodput under a declared SLO
+  - 5 automatic warmup prompts per configuration
+  - model SHA-256 in the witness
+  - SM %, PCIe bandwidth, node CPU/memory/network/disk over time
+    (M5 Prometheus/Grafana)
+
+
+-----------------------------------------------------------------------------
+8. TROUBLESHOOTING
+-----------------------------------------------------------------------------
+
+"failed to reexec: Permission denied"
+  AppArmor on 6A-21 only lets the old /usr/bin/podman create podman's user
+  namespace. The scripts handle this automatically. If a podman command you
+  type by hand fails, run once:   /usr/bin/podman unshare true
+  (Optional: add that line to ~/.bashrc.)
+
+"ERROR: port NNNN is outside group g1's block"
+  Use a port from 31000-31999.
+
+"ERROR: container name already exists"
+  podman ps -a            # see it
+  podman rm <name>        # remove the old one
+
+"REFUSED: GPU 0 on 6A-21 is locked by another measurement run"
+  Someone (maybe a teammate) is measuring. The message says who. Wait.
+
+curl to 127.0.0.1:31000 fails
+  The server isn't up yet. Check terminal 1 for "Application startup complete"
+  or errors. Model loading can take minutes.
+
+Server dies while loading a model
+  Likely out of memory: lower --max-model-len, raise --gpu-memory-utilization
+  (GPU) or check whether the 8g RAM cap is too small (host).
+
+"unrecognized option '--map-guest-addr'" (pasta)
+  Only happens with podman's default network. These scripts use host
+  networking, so it shouldn't appear. Add --network=host to any podman
+  command you write yourself.
+
+Disk filling up
+  df -h / /data           # / must not fill; images belong on /data
+  podman images           # see what is stored
+  podman rmi <image>      # remove images you no longer need
+
+
+-----------------------------------------------------------------------------
+9. STILL WAITING ON STAFF
+-----------------------------------------------------------------------------
+  - /models (read-only shared model store): we download from Hugging Face
+    into cache/ until it exists.
+  - /scratch/aos/g1 (official output location): results/ is used until then.
+  - aosrun / aosctl: gpu_lock.sh stands in, but only coordinates our group.
+  - AppArmor profile for the Homebrew podman (workaround is built in).
+=============================================================================

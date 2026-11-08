@@ -1,0 +1,4 @@
+AOS Benchmark Student Framework - FINAL
+Updated: 2026-09-24
+Purpose: common vLLM/SGLang + arbitrary model/workload/evaluator framework
+Benchmark client image: aos-benchmark:2.0

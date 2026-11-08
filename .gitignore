@@ -1,0 +1,7 @@
+# Model/engine caches: large, re-downloadable, never commit
+cache/
+# Python bytecode
+__pycache__/
+*.pyc
+# Local logs
+logs/*.log
