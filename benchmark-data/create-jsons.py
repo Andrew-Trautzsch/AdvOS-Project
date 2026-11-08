@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Sample GSM8K sets and write runner-ready fixed-reference-history JSONL.
+"""Sample GSM8K or BBH sets and write runner-ready fixed-reference-history JSONL.
 
 Each line is one request. Previous answers are fixed references; the current
 answer stays outside messages for grading. No model inference is performed.
@@ -15,7 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT.parent))
-from evaluators.gsm8k import get_gold, prepare_items
+from evaluators import bbh, gsm8k
 
 
 def read_json(path):
@@ -58,6 +58,31 @@ def parse_gsm8k(path):
     return questions
 
 
+def parse_bbh(path):
+    """Read the flattened BBH release, retaining original source indices."""
+    if path.suffix.lower() == ".jsonl":
+        records = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()
+                   if line.strip()]
+    else:
+        records = read_json(path)
+    if not isinstance(records, list) or not records:
+        raise ValueError("BBH input must be a nonempty JSON array or JSONL file")
+    questions = []
+    for index, record in enumerate(records):
+        if not isinstance(record, dict):
+            raise ValueError(f"BBH record {index} must be an object")
+        for field in ("task", "input", "target"):
+            if not isinstance(record.get(field), str) or not record[field].strip():
+                raise ValueError(f"BBH record {index} needs nonempty {field}")
+        task = record["task"]
+        questions.append({
+            "question-id": f"bbh-{task}-{index}", "source-index": index,
+            "bbh-task": task, "prompt-text": record["input"],
+            "evaluation": {"type": "exact-match", "reference-answer": record["target"]},
+        })
+    return questions
+
+
 def select_system_prompt(path, size):
     entries = read_json(path)
     if not isinstance(entries, list):
@@ -75,6 +100,8 @@ def select_system_prompt(path, size):
 def arguments():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--benchmark", choices=("gsm8k", "bbh"), default="gsm8k",
+                        help="Dataset adapter (default: gsm8k)")
     parser.add_argument("--num-sets", type=int, default=25,
                         help="Number of conversation sets (default: 25)")
     parser.add_argument("--min-subset-size", type=int, default=5,
@@ -85,13 +112,17 @@ def arguments():
                         default="small", help="System prompt to select (default: small)")
     parser.add_argument("--seed", type=int, default=42,
                         help="Sampling seed (default: 42)")
-    parser.add_argument("--input", type=Path, default=ROOT / "raw-benchmarks/gsm8k.json",
-                        help="Raw GSM8K JSON or JSONL path")
+    parser.add_argument("--input", type=Path,
+                        help="Raw JSON/JSONL path (default: raw-benchmarks/<benchmark>.json)")
     parser.add_argument("--system-prompts", type=Path, default=ROOT / "system-prompts.json",
                         help="System prompts JSON path")
-    parser.add_argument("--output", type=Path, default=ROOT / "generated-benchmarks/gsm8k-sessions.jsonl",
+    parser.add_argument("--output", type=Path,
                         help="Output JSONL path (overwritten if it exists)")
     args = parser.parse_args()
+    if args.input is None:
+        args.input = ROOT / f"raw-benchmarks/{args.benchmark}.json"
+    if args.output is None:
+        args.output = ROOT / f"generated-benchmarks/{args.benchmark}-sessions.jsonl"
     if args.num_sets < 1:
         parser.error("--num-sets must be at least 1")
     if not 1 <= args.min_subset_size <= args.max_subset_size:
@@ -106,7 +137,9 @@ def main():
     try:
         if args.output.resolve() in (args.input.resolve(), args.system_prompts.resolve()):
             raise ValueError("Output must not overwrite either input file")
-        questions = parse_gsm8k(args.input)
+        evaluator = {"gsm8k": gsm8k, "bbh": bbh}[args.benchmark]
+        questions = (parse_bbh(args.input) if args.benchmark == "bbh"
+                     else parse_gsm8k(args.input))
         system_prompt = select_system_prompt(args.system_prompts, args.system_prompt_size)
         if args.max_subset_size > len(questions):
             raise ValueError(f"Maximum subset size {args.max_subset_size} exceeds the "
@@ -118,11 +151,11 @@ def main():
             count = rng.randint(args.min_subset_size, args.max_subset_size)
             turns = [{"turn": turn, **question}
                      for turn, question in enumerate(rng.sample(questions, count), start=1)]
-            sessions.append({"session-id": f"gsm8k-session-{index + 1:03d}",
+            sessions.append({"session-id": f"{args.benchmark}-session-{index + 1:03d}",
                              "turn-count": count, "turns": turns})
 
         result = {
-            "benchmark": "gsm8k",
+            "benchmark": args.benchmark,
             "sampling-seed": args.seed,
             "num-sets": args.num_sets,
             "min-subset-size": args.min_subset_size,
@@ -133,10 +166,10 @@ def main():
         # Use the evaluator's conversion so prompt instructions and reference
         # histories stay consistent with scoring. Materialize before writing:
         # invalid input must not leave a partially generated workload.
-        items = list(prepare_items(result, history="reference"))
+        items = list(evaluator.prepare_items(result, history="reference"))
         for item in items:
-            item["task"] = "gsm8k"
-            item["gold_answer"] = get_gold(item)
+            item["task"] = args.benchmark
+            item["gold_answer"] = evaluator.get_gold(item)
             item["sampling_seed"] = args.seed
             item["system_prompt_word_count"] = system_prompt["word-count"]
         lines = "".join(json.dumps(item, ensure_ascii=False) + "\n" for item in items)

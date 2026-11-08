@@ -45,3 +45,23 @@ Ensure full history plus output fits the context limit. This is fixed-reference
 history replay of adapted GSM8K, not a sequential model-generated conversation
 or the standard standalone GSM8K score. Timing/cache metrics remain the runner's
 responsibility; the original client still lacks per-token ITL and SLO goodput.
+
+
+# BBH evaluator for RQ3
+
+`bbh.py` implements the same `build_messages`, `get_gold`, and `evaluate`
+interface using only the standard library. Generate data with
+`python3 benchmark-data/create-jsons.py --benchmark bbh` and use
+`--evaluator-file evaluators/bbh.py` with the resulting BBH JSONL file.
+
+The last nonempty response line must be `FINAL: <answer>`. The answer is compared
+to the reference after whitespace normalization only; case, punctuation, and
+word order remain significant. Missing or malformed final lines count as wrong.
+This supports all target shapes in the downloaded BBH data, without reducing
+answers to numbers or searching the reasoning for a matching reference.
+
+Earlier replay answers use fixed targets, not invented explanations. BBH task
+labels are retained in `bbh_task`; `item_id` maps runner results back to the
+input record. Raw `input`/`target` items also work for standalone requests.
+This is adapted chat/replay scoring rather than the original few-shot BBH
+protocol. See `benchmark-data/README.md` for sampling and test commands.

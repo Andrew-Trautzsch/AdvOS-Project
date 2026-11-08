@@ -3,7 +3,7 @@
 `system-prompts.json` contains four system prompt sizes: small, medium, large,
 and verylarge. Sizes are measured in words; actual token counts depend on the
 model tokenizer. `raw-benchmarks/` contains the original GSM8K, BBH, IFEval, and
-HumanEval datasets. Currently, generation supports GSM8K only.
+HumanEval datasets. Generation currently supports GSM8K and BBH.
 
 ## Generate runnable GSM8K data
 
@@ -25,7 +25,7 @@ Use `--input`, `--system-prompts`, or `--output` to override file paths.
 The output is `benchmark-data/generated-benchmarks/gsm8k-sessions.jsonl`,
 replacing the old nested session JSON format. An existing output is overwritten
 only after successful conversion. No separate `prepare` command is needed.
-The generator imports conversion logic from `evaluators/gsm8k.py`, so keep it
+The generator imports conversion logic from the selected evaluator, so keep it
 inside this repository.
 
 ## Fixed-history replay format
@@ -74,3 +74,47 @@ Pass this file directly to `scripts/run_experiment.sh` using
 response line to be `FINAL: <number>`; the generator adds that instruction to
 every question. For an ordered cache pilot, use concurrency 1 and preserve file
 order. Use identical input data across cache configurations.
+
+## BBH
+
+Use the same generator and replay runner with the BBH adapter:
+
+```bash
+python3 benchmark-data/create-jsons.py --benchmark bbh
+```
+
+The default input is `raw-benchmarks/bbh.json`; output is
+`generated-benchmarks/bbh-sessions.jsonl`, relative to this directory. All existing
+sampling and system prompt options apply. GSM8K remains the default benchmark.
+BBH always samples uniformly from the full dataset across all categories.
+Individual sets are random and do not necessarily contain every category.
+For example, create a small test file:
+
+```bash
+python3 benchmark-data/create-jsons.py --benchmark bbh \
+  --num-sets 2 --min-subset-size 5 --max-subset-size 5 \
+  --system-prompt-size small --output benchmark-data/generated-benchmarks/bbh-test.jsonl
+```
+
+Each record retains `bbh_task`, the original `source_index`, stable IDs, and an
+`evaluation` object with type `exact-match` and the reference answer. Previous
+assistant messages contain `FINAL: <target>` without fabricated reasoning.
+The current target stays outside messages. BBH sessions may mix task categories.
+
+Select `--evaluator-file evaluators/bbh.py`, `--workload bbh_rq3`, and the generated
+BBH input when running the experiment. Use `--preserve-order --concurrency 1`
+for ordered replay. Other runner and server commands are unchanged.
+
+BBH answers may be choices, numbers, Boolean values, yes/no labels, bracket
+sequences, or word lists. The adapted checker requires a final `FINAL: <answer>`
+line and compares the answer to the target after collapsing whitespace. Case,
+punctuation, choice parentheses, and word order remain significant. Generated
+questions include this output instruction. No numeric-only GSM8K instruction is
+added. This is a custom multi-turn chat evaluation, not the original BBH few-shot
+protocol; report scores accordingly and inspect formatting failures separately.
+
+Offline checks (no model or external packages required):
+
+```bash
+python3 -m unittest discover -s tests -p test_bbh_replay.py -v
+```
