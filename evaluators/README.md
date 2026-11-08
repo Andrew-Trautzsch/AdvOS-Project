@@ -4,18 +4,22 @@
 it uses only the Python standard library and works with the existing client image.
 Legacy smoke JSONL and raw GSM8K answers (`####`) are supported.
 
-From the repository root, convert the `prompts` branch's generated sessions:
+From the repository root, generate runner-ready replay requests directly:
 
 ```bash
-git show origin/prompts:benchmark-data/generated-benchmarks/gsm8k-sessions.json |
-  python3 evaluators/gsm8k.py prepare --input - --output bench/gsm8k_rq3.jsonl
+python3 benchmark-data/create-jsons.py
 ```
 
-The JSONL has one request per turn, stable session/turn/question IDs, the exact
-shared system prompt, and preceding reference-answer turns. The current answer
-stays outside `messages`. `--history none` provides a system-prompt-only control.
-The selected system-prompt size is preserved; sizes in the source are word counts.
-The output must not already exist. Do not commit generated data or run outputs.
+Pass `--input benchmark-data/generated-benchmarks/gsm8k-sessions.jsonl` to the
+experiment runner. See `benchmark-data/README.md` for sampling and prompt options.
+The JSONL contains one request per turn, stable session/turn/question IDs, the
+exact shared system prompt, and preceding reference-answer turns. The current
+answer stays outside `messages`. Output is overwritten on regeneration.
+
+The evaluator's `prepare` subcommand remains available for legacy nested session
+JSON; it is unnecessary for the new generator output. For legacy conversion,
+`--history none` provides a system-prompt-only control. System prompt sizes are
+word counts, not model token counts.
 
 With the framework installed and a matching server already running:
 
@@ -23,7 +27,7 @@ With the framework installed and a matching server already running:
 ./scripts/gpu_lock.sh ./scripts/run_experiment.sh \
   --engine vllm --server-container vllm-qwen15b \
   --model-id Qwen/Qwen2.5-1.5B-Instruct --served-model qwen25-1.5b \
-  --workload gsm8k_rq3 --input bench/gsm8k_rq3.jsonl \
+  --workload gsm8k_rq3 --input benchmark-data/generated-benchmarks/gsm8k-sessions.jsonl \
   --evaluator-file evaluators/gsm8k.py --concurrency 1 \
   --max-tokens 512 --temperature 0 --seed 42 --tag rq3_cache_off
 ```

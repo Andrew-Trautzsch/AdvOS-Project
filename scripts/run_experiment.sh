@@ -15,6 +15,7 @@ INPUT=""
 EVALUATOR_FILE=""
 CONCURRENCY=""
 ITEM_REPETITIONS="1"
+PRESERVE_ORDER="0"
 MAX_TOKENS="256"
 TEMPERATURE="0"
 TOP_P=""
@@ -42,11 +43,13 @@ Usage:
     --input RELATIVE_JSONL \
     --evaluator-file RELATIVE_PY \
     --concurrency N \
-    [--item-repetitions N] [--max-tokens N] [--temperature FLOAT]
+    [--item-repetitions N] [--preserve-order] [--max-tokens N] [--temperature FLOAT]
     [--top-p FLOAT] [--top-k N] [--extra-request-json JSON]
     [--seed N] [--request-timeout SECONDS] [--tag NAME]
     [--url URL] [--health-url URL] [--benchmark-image IMAGE]
     [--overwrite] [--dry-run] [--strict-gpu]
+
+  --preserve-order  keep input file order; use --concurrency 1 for sequential replay
 
   --strict-gpu  abort (exit 5) on a foreign GPU process instead of keeping
                 the run and marking it measurement_valid=false
@@ -64,6 +67,7 @@ while [[ $# -gt 0 ]]; do
     --evaluator-file) EVALUATOR_FILE="$2"; shift 2 ;;
     --concurrency) CONCURRENCY="$2"; shift 2 ;;
     --item-repetitions) ITEM_REPETITIONS="$2"; shift 2 ;;
+    --preserve-order) PRESERVE_ORDER="1"; shift ;;
     --max-tokens) MAX_TOKENS="$2"; shift 2 ;;
     --temperature) TEMPERATURE="$2"; shift 2 ;;
     --top-p) TOP_P="$2"; shift 2 ;;
@@ -138,6 +142,7 @@ Dataset          : $INPUT
 Evaluator        : $EVALUATOR_FILE
 Concurrency      : $CONCURRENCY
 Item repetitions : $ITEM_REPETITIONS
+Preserve order   : $PRESERVE_ORDER
 Max tokens       : $MAX_TOKENS
 Temperature      : $TEMPERATURE
 Top-p            : ${TOP_P:-engine-default}
@@ -246,6 +251,7 @@ evaluator_sha256=$EVALUATOR_SHA256
 run_bench_sha256=$RUN_BENCH_SHA256
 concurrency=$CONCURRENCY
 item_repetitions=$ITEM_REPETITIONS
+preserve_order=$PRESERVE_ORDER
 max_tokens=$MAX_TOKENS
 temperature=$TEMPERATURE
 top_p=${TOP_P:-}
@@ -307,6 +313,7 @@ BENCH_ARGS=(
   --seed "$SEED"
   --timeout "$REQUEST_TIMEOUT"
 )
+[[ "$PRESERVE_ORDER" == "1" ]] && BENCH_ARGS+=(--preserve-order)
 [[ -n "$TOP_P" ]] && BENCH_ARGS+=(--top-p "$TOP_P")
 [[ -n "$TOP_K" ]] && BENCH_ARGS+=(--top-k "$TOP_K")
 [[ -n "$EXTRA_REQUEST_JSON" ]] && BENCH_ARGS+=(--extra-request-json "$EXTRA_REQUEST_JSON")

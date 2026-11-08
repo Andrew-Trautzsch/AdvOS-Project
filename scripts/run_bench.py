@@ -41,6 +41,10 @@ def parse_args():
     p.add_argument("--top-k", type=int, default=None)
     p.add_argument("--seed", type=int, default=42)
     p.add_argument(
+        "--preserve-order", action="store_true",
+        help="Keep input file order instead of shuffling; use concurrency 1 for sequential replay",
+    )
+    p.add_argument(
         "--extra-request-json", default="",
         help="JSON object merged into every request for model/engine-specific non-core fields",
     )
@@ -315,7 +319,8 @@ async def async_main(args):
     for rep in range(1, args.item_repetitions + 1):
         for idx, item in enumerate(data):
             jobs.append((item, idx, rep))
-    random.Random(args.seed).shuffle(jobs)
+    if not args.preserve_order:
+        random.Random(args.seed).shuffle(jobs)
 
     sem = asyncio.Semaphore(args.concurrency)
     timeout = aiohttp.ClientTimeout(total=args.timeout)
@@ -370,6 +375,7 @@ async def async_main(args):
         "workload": args.workload,
         "concurrency": args.concurrency,
         "item_repetitions": args.item_repetitions,
+        "preserve_order": args.preserve_order,
         "seed": args.seed,
         "temperature": args.temperature,
         "top_p": args.top_p,
