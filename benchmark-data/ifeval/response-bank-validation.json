@@ -1,0 +1,10 @@
+{
+  "prompts": 540,
+  "strict_passed": 417,
+  "loose_passed": 431,
+  "checker_errors": 0,
+  "excluded_keys": [
+    2785
+  ],
+  "note": "Historical recorded responses are fixed context, not guaranteed correct answers."
+}

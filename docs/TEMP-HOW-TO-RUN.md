@@ -22,7 +22,7 @@ on the same node.
 
 ## Run evaluator
 
-Set `benchmark` to `gsm8k`, `bbh`, or `humaneval`. Use a new tag for each run.
+Set `benchmark` to `gsm8k`, `bbh`, `humaneval`, or `ifeval`. Use a new tag for each run.
 For HumanEval, use `--max-tokens 1024`. Functional grading runs automatically
 after inference using the existing benchmark image.
 
@@ -76,3 +76,18 @@ bash scripts/stop_server.sh vllm-qwen15b
 
 Restart without `--enable-prefix-caching`; rerun the same input using
 `run_tag="${benchmark}_replay_cache_off"`.
+
+
+## IFEval (one-time image update)
+
+```bash
+export TMPDIR="/data/$USER/tmp"
+podman build --network=host -f docker/Dockerfile.benchmark -t aos-benchmark:2.0 .
+```
+
+Use the same run command with `benchmark=ifeval` and start with
+`--max-tokens 2048`; check truncation. Long histories/system prompts may need a
+larger server context limit (for example `--max-model-len 16384`). Grading is
+automatic after timed inference. Four scores are in the normal summary JSON
+under `evaluation_metrics`; per-instruction results are in CSV `evaluation_details`.
+No separate response-bank preparation or grading command.

@@ -120,3 +120,44 @@ A grading failure returns a nonzero exit status and preserves inference outputs.
 `--dry-run` starts neither inference nor grading. Direct calls to
 `scripts/run_bench.py` do not trigger grading; `scripts/grade_humaneval.py` remains
 available to retry grading of saved results without rerunning inference.
+
+
+# IFEval evaluator for RQ3
+
+`ifeval.py` uses the unmodified official IFEval strict/loose checkers vendored in
+`benchmark-data/ifeval/`. Source revision, checksums, license, and response-bank
+coverage are recorded there. No custom word-count or formatting checkers.
+
+Generate with `--benchmark ifeval`; use `--evaluator-file evaluators/ifeval.py`.
+Prompts and checking parameters are preserved, without FINAL instructions.
+Earlier assistant turns use Google's frozen saved GPT-4 responses. These are
+context, not guaranteed correct answers: 417/540 pass all strict checks and
+431/540 pass all loose checks. One raw prompt (key 2785) differs from the recorded
+bank and is explicitly excluded. Changing prompt size retains the same sampling.
+
+Rebuild the existing `aos-benchmark:2.0` image once after this update. It now
+includes pinned checker dependencies and NLTK data. Generation still needs only
+the standard library. The checker validates dependencies/resources before timed
+inference; no resource downloads occur during the run.
+
+The normal `correct`/accuracy values mean all strict instructions passed.
+The results CSV's `evaluation_details` column retains instruction IDs, strict
+and loose per-instruction results, and prompt-level results. The usual summary
+JSON adds `evaluation_metrics` with strict/loose prompt and instruction accuracy.
+Request/checker errors are reported separately and excluded from scored metrics.
+This is adapted multi-turn replay, not the original standalone IFEval protocol.
+
+Python and language-detection randomness are seeded for repeatable upstream
+fallback behavior. The raw dataset/kwargs and upstream code are unchanged.
+IFEval checks constraint compliance; it does not grade factual correctness.
+
+The generic runner now supports optional evaluator environment validation and
+summary hooks, plus an `evaluation_details` CSV column. Other evaluators keep
+their existing scoring behavior.
+
+Test inside the rebuilt image:
+
+```bash
+podman run --rm --network=none -v "$PWD:/workspace" --entrypoint python \
+  aos-benchmark:2.0 -m unittest discover -s tests -p test_ifeval.py -v
+```

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Sample GSM8K, BBH, or HumanEval sets and write runner-ready fixed-reference-history JSONL.
+"""Sample GSM8K, BBH, HumanEval, or IFEval sets and write runner-ready fixed-reference-history JSONL.
 
 Each line is one request. Previous answers are fixed references; the current
 answer stays outside messages for grading. No model inference is performed.
@@ -15,7 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT.parent))
-from evaluators import bbh, gsm8k, humaneval
+from evaluators import bbh, gsm8k, humaneval, ifeval
 
 
 def read_json(path):
@@ -110,6 +110,39 @@ def parse_humaneval(path):
     return questions
 
 
+def parse_ifeval(path):
+    """Use exact recorded responses for history; never invent reference answers."""
+    if path.suffix.lower() == ".jsonl":
+        records = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    else:
+        records = read_json(path)
+    if not isinstance(records, list) or not records:
+        raise ValueError("IFEval input must be a nonempty JSON array or JSONL file")
+    bank = ifeval.load_reference_responses()
+    questions, seen, skipped = [], set(), []
+    for index, record in enumerate(records):
+        if not isinstance(record, dict):
+            raise ValueError(f"IFEval record {index} must be an object")
+        evaluation = {"type":"instruction-following", **{key:record.get(key)
+            for key in ("key", "prompt", "instruction_id_list", "kwargs")}}
+        ifeval.get_evaluation({"evaluation":evaluation})
+        key = record["key"]
+        if key in seen:
+            raise ValueError(f"Duplicate IFEval key: {key}")
+        seen.add(key)
+        if record["prompt"] not in bank:
+            skipped.append(key)
+            continue
+        questions.append({"question-id":f"ifeval-{key}", "source-index":index,
+            "prompt-text":record["prompt"], "reference-response":bank[record["prompt"]],
+            "evaluation":evaluation})
+    if skipped:
+        print(f"IFEval: skipped {len(skipped)} prompts without exact recorded responses: {skipped}", file=sys.stderr)
+    if not questions:
+        raise ValueError("No IFEval prompts match the fixed response bank")
+    return questions
+
+
 def select_system_prompt(path, size):
     entries = read_json(path)
     if not isinstance(entries, list):
@@ -127,7 +160,7 @@ def select_system_prompt(path, size):
 def arguments():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--benchmark", choices=("gsm8k", "bbh", "humaneval"), default="gsm8k",
+    parser.add_argument("--benchmark", choices=("gsm8k", "bbh", "humaneval", "ifeval"), default="gsm8k",
                         help="Dataset adapter (default: gsm8k)")
     parser.add_argument("--num-sets", type=int, default=25,
                         help="Number of conversation sets (default: 25)")
@@ -164,8 +197,8 @@ def main():
     try:
         if args.output.resolve() in (args.input.resolve(), args.system_prompts.resolve()):
             raise ValueError("Output must not overwrite either input file")
-        evaluator = {"gsm8k": gsm8k, "bbh": bbh, "humaneval": humaneval}[args.benchmark]
-        adapter = {"gsm8k": parse_gsm8k, "bbh": parse_bbh, "humaneval": parse_humaneval}
+        evaluator = {"gsm8k": gsm8k, "bbh": bbh, "humaneval": humaneval, "ifeval": ifeval}[args.benchmark]
+        adapter = {"gsm8k": parse_gsm8k, "bbh": parse_bbh, "humaneval": parse_humaneval, "ifeval": parse_ifeval}
         questions = adapter[args.benchmark](args.input)
         system_prompt = select_system_prompt(args.system_prompts, args.system_prompt_size)
         if args.max_subset_size > len(questions):
