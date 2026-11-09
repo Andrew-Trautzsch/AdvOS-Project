@@ -33,6 +33,22 @@ python3 benchmark-data/create-jsons.py \
   --seed 42
 ```
 
+## HumanEval
+
+```bash
+python3 benchmark-data/create-jsons.py \
+  --benchmark humaneval \
+  --num-sets 25 \
+  --min-subset-size 5 \
+  --max-subset-size 10 \
+  --system-prompt-size small \
+  --seed 42
+```
+
+Earlier turns use canonical code completions. Current solutions and tests remain
+outside messages. The experiment wrapper automatically grades functional
+correctness after timed inference; see `docs/TEMP-HOW-TO-RUN.md`.
+
 Outputs are saved to `benchmark-data/generated-benchmarks/<benchmark>-sessions.jsonl`.
 System prompt sizes are `small`, `medium`, `large`, and `verylarge`.
 Use the same seed to keep sampled questions identical across prompt sizes.

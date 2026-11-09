@@ -65,3 +65,58 @@ labels are retained in `bbh_task`; `item_id` maps runner results back to the
 input record. Raw `input`/`target` items also work for standalone requests.
 This is adapted chat/replay scoring rather than the original few-shot BBH
 protocol. See `benchmark-data/README.md` for sampling and test commands.
+
+
+# HumanEval evaluator for RQ3
+
+`humaneval.py` builds completion-only Python prompts and fixed canonical-solution
+histories. Generated responses must contain only the code to append to the
+supplied prefix, with indentation preserved. A single enclosing Python code
+fence is accepted during postprocessing; prose and repeated function prefixes
+are not repaired. Solutions are not compared as text.
+
+The inference evaluator deliberately returns an empty correctness field and
+never executes code. When selected with `--evaluator-file evaluators/humaneval.py`,
+`run_experiment.sh` automatically calls the isolated grader after inference and
+GPU monitoring finish. It passes the exact input JSONL, results CSV, and benchmark
+image. The grader matches item IDs and verifies logged messages before grading. Tests and current canonical solutions stay outside
+model messages. Saved reasoning fields are not treated as executable code.
+
+Grading reuses the existing `aos-benchmark:2.0` image; no additional image build
+is needed. The grader overrides its benchmark-client entrypoint with Python and
+passes the worker code directly, without mounting the project directory.
+Each response is tested in a fresh nonroot container with no network, no host mounts, read-only
+root, dropped capabilities, process/memory/CPU limits, and execution timeouts.
+The grading command has no host execution fallback and checks the image with
+known passing/failing examples before grading. It writes a new `.graded.csv`
+and `.graded.summary.json`, retaining the original inference files and timing.
+Container setup failures abort rather than silently becoming wrong answers.
+
+The graded summary reports functional accuracy per replay request, not the
+original independent-task HumanEval pass@k. Repeated tasks with different
+histories are separate replay items. Request errors are excluded from scored
+accuracy and reported separately; truncated outputs are also reported.
+Some longer problems may require a larger output/context limit.
+
+Offline tests:
+
+```bash
+python3 -m unittest discover -s tests -p 'test_humaneval*.py' -v
+```
+
+Opt-in container tests verify all 164 canonical solutions plus incorrect code,
+syntax errors, and timeouts (run on the server with the existing benchmark image):
+
+```bash
+HUMANEVAL_CONTAINER_TESTS=1 python3 -m unittest discover \
+  -s tests -p test_humaneval_container.py -v
+```
+
+Original dataset/tests: https://github.com/openai/human-eval
+
+The wrapper protects both inference and graded output files from accidental
+overwrite. `--overwrite` also replaces old graded files after inference succeeds.
+A grading failure returns a nonzero exit status and preserves inference outputs.
+`--dry-run` starts neither inference nor grading. Direct calls to
+`scripts/run_bench.py` do not trigger grading; `scripts/grade_humaneval.py` remains
+available to retry grading of saved results without rerunning inference.

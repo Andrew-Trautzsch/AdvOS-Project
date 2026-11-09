@@ -22,7 +22,9 @@ on the same node.
 
 ## Run evaluator
 
-Set `benchmark` to `gsm8k` or `bbh`. Use a new tag for each run.
+Set `benchmark` to `gsm8k`, `bbh`, or `humaneval`. Use a new tag for each run.
+For HumanEval, use `--max-tokens 1024`. Functional grading runs automatically
+after inference using the existing benchmark image.
 
 ```bash
 cd /home/jmacambi_stu/AdvOS-Project
@@ -56,6 +58,15 @@ cat "results/${run_tag}.summary.json"
 ```
 
 Per-request answers, correctness, and `ttft_ms`: `results/<run_tag>.csv`.
+
+For HumanEval, the command also prints functional correctness and saves:
+
+```bash
+cat "results/${run_tag}.graded.summary.json"
+```
+
+Per-response code test results: `results/<run_tag>.graded.csv`.
+No extra grading command or image build is needed.
 
 ## Stop / compare cache OFF
 
