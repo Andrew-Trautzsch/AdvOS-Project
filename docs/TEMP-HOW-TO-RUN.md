@@ -1,0 +1,67 @@
+# Temporary run commands
+
+Run on the GPU node. Requires generated JSONL files and the updated scripts.
+
+## Start server (inside tmux)
+
+```bash
+cd /home/jmacambi_stu/AdvOS-Project
+export TMPDIR="/data/$USER/tmp"
+
+bash scripts/start_vllm.sh \
+  --model-id Qwen/Qwen2.5-1.5B-Instruct \
+  --served-model qwen25-1.5b \
+  --container-name vllm-qwen15b \
+  --max-model-len 8192 \
+  --gpu-memory-utilization 0.50 \
+  --enable-prefix-caching
+```
+
+Wait for `Application startup complete`. Run the following in another terminal
+on the same node.
+
+## Run evaluator
+
+Set `benchmark` to `gsm8k` or `bbh`. Use a new tag for each run.
+
+```bash
+cd /home/jmacambi_stu/AdvOS-Project
+benchmark=bbh
+run_tag="${benchmark}_replay_cache_on"
+
+bash scripts/gpu_lock.sh bash scripts/run_experiment.sh \
+  --engine vllm \
+  --server-container vllm-qwen15b \
+  --model-id Qwen/Qwen2.5-1.5B-Instruct \
+  --served-model qwen25-1.5b \
+  --workload "${benchmark}_rq3" \
+  --input "benchmark-data/generated-benchmarks/${benchmark}-sessions.jsonl" \
+  --evaluator-file "evaluators/${benchmark}.py" \
+  --preserve-order \
+  --concurrency 1 \
+  --max-tokens 512 \
+  --temperature 0 \
+  --seed 42 \
+  --tag "$run_tag"
+```
+
+For other generated files, change `--input` and the run tag.
+`--preserve-order --concurrency 1` runs replay turns sequentially.
+
+## Get results
+
+```bash
+python3 scripts/summarize_results.py "results/${run_tag}.csv"
+cat "results/${run_tag}.summary.json"
+```
+
+Per-request answers, correctness, and `ttft_ms`: `results/<run_tag>.csv`.
+
+## Stop / compare cache OFF
+
+```bash
+bash scripts/stop_server.sh vllm-qwen15b
+```
+
+Restart without `--enable-prefix-caching`; rerun the same input using
+`run_tag="${benchmark}_replay_cache_off"`.
