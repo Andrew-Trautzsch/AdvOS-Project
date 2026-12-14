@@ -1,0 +1,72 @@
+[
+  {
+    "key": "qwen3_8b",
+    "model": "Qwen3-8B",
+    "experiment_id": "rq3_full_qwen3_8b_20261118T010803Z",
+    "host": "6a-21.arc.kent.edu",
+    "controller_elapsed_s": 287888.328556302,
+    "source_files_sha256": {
+      "run_metrics.csv": "8f9fc09c9e17fdcb21243254b5204c8ebecaabfff0b09a350d20709b0b9d0b2a",
+      "paired_comparisons.csv": "4f79c7f0a79892c94970534801be6196f782276234b263adada72093fe8e860e",
+      "context_summary.json": "8d78f10256da1c543f189aa38e91492bfd06a3930acf7a29649a514d12cb7563",
+      "protocol.json": "588a6712ea1dfc59f6d8d49314f896f99089096c46dd275352d9c7a92bddacb1",
+      "rq3_key_findings.json": "4c94f0cf0c3d5c653f1a56edf79b0f308d03d15bdf4b7a1c994e31f978af8b10"
+    }
+  },
+  {
+    "key": "llama31_8b",
+    "model": "Llama-3.1-8B-Instruct",
+    "experiment_id": "rq3_full_llama31_8b_20261122T050600Z",
+    "host": "6a-20.arc.kent.edu",
+    "controller_elapsed_s": 301975.518634287,
+    "source_files_sha256": {
+      "run_metrics.csv": "85668e68606e1383687dfe443dbbf7011d57f9b3a1ab06cfe281f53d92ed5a3c",
+      "paired_comparisons.csv": "0f7c17cab3a686ac7c3be7a8c629d9df086eca0c540da8e91d465b1228c6acca",
+      "context_summary.json": "7a822d4c39d99623a19fed03ef01c711136422ff9771a4417804f41b989d6dda",
+      "protocol.json": "6f5ff51801f92f6634ce7dbba501ed6478ed0420cf1d5508e52ddf0d64b85bc9",
+      "rq3_key_findings.json": "8718be75455ca1f5077cd3010381582c66ec9f5d8e1f5fa83dd2e66c186c5e8c"
+    }
+  },
+  {
+    "key": "mistral7b",
+    "model": "Mistral-7B-Instruct-v0.3",
+    "experiment_id": "rq3_full_mistral7b_v03_20261126T213533Z",
+    "host": "6a-20.arc.kent.edu",
+    "controller_elapsed_s": 186142.458247997,
+    "source_files_sha256": {
+      "run_metrics.csv": "0717c7598faa1d58f68956ff0b2bdc74d881d1f032a9e1f3023c23e798aad509",
+      "paired_comparisons.csv": "9afe2d404865bcd0a33b1d4da21145e187abdc25ba4eda91305f8b036f65b34a",
+      "context_summary.json": "70dabd7f42b2d715577b117203bc9b15ca8ab1dd159ecf7abbfe2d526fb05682",
+      "protocol.json": "f800b761e21425fcd5dd4f7a3708fbf1a9ba15377d4380e7bdd20be232383f85",
+      "rq3_key_findings.json": "d7d4eb7051ff7c75fd77e57cd1432f8706b5e466c45c886fb569e1146c8fc85d"
+    }
+  },
+  {
+    "key": "gemma3_4b",
+    "model": "Gemma-3-4B-IT",
+    "experiment_id": "rq3_full_gemma3_4b_20261129T014607Z",
+    "host": "6a-20.arc.kent.edu",
+    "controller_elapsed_s": 170391.198090805,
+    "source_files_sha256": {
+      "run_metrics.csv": "abb5599138d223e7353426bc12a2caa5e326f9032f6a0fab52ae78a45dfc1e89",
+      "paired_comparisons.csv": "b9c6645133c3e0889bd2a3ff45627076c638a3c9879db6989d762c39f06e0dc3",
+      "context_summary.json": "5d97b559117da5a8a91a470a2da5a513243b87ba8634dc65e67a69c3c9b770cc",
+      "protocol.json": "252a59f0281b94e1846eefa3a1df91045739466f54a7b787a5ea44315c7e3652",
+      "rq3_key_findings.json": "889fa8f435ef73cdedd09f756154fac8f1351354fd45624fd6c49fc27d44804c"
+    }
+  },
+  {
+    "key": "phi4_mini",
+    "model": "Phi-4-mini-instruct",
+    "experiment_id": "rq3_full_phi4_mini_20261129T014607Z",
+    "host": "6a-20.arc.kent.edu",
+    "controller_elapsed_s": 121387.968089437,
+    "source_files_sha256": {
+      "run_metrics.csv": "8ca935ae943d2656bc878a5df6372d3217053a12d6982cd139c45026eb553bdc",
+      "paired_comparisons.csv": "509054e6a82c9f5d3b0deaf47008aab15f29d02340be9389943a5ae4da5d9505",
+      "context_summary.json": "519d6dd33c022e03fe738673179fe51a2e923ddf4f3f90fec093410a80382206",
+      "protocol.json": "2f055ee160750e6c3623e77ed2afce3cb14830fb8e1729017b230a8f5707b3b8",
+      "rq3_key_findings.json": "9cf5e79323a2b1b7305e615a8a05b5786131bab977d67ce8f2a3474d2b8b4bd3"
+    }
+  }
+]

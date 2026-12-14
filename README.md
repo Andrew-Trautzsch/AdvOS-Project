@@ -1,101 +1,73 @@
 # AdvOS Project — Group Mars (g1)
 
-Containerized open-weight LLM inference on the shared A40 cluster.
-_Fall 2026 · CS7/63201 Advanced Operating Systems_
+Containerized open-weight LLM inference on the shared NVIDIA A40 cluster.
+Fall 2026, CS7/63201 Advanced Operating Systems.
 
-| | |
-|---|---|
-| Group | **Mars** (g1) |
-| Node | `6A-{20, 21}.arc.kent.edu` |
-| Scratch (write here only) | `/scratch/aos/g1/` |
-| Models (read-only) | `/models/` |
-| Research question(s) | _<fill in: RQ?>_ |
+## Research question
 
-**Team**
-- Infrastructure & Container Lead — `Andrew Trautzsch`
-- Inference & Benchmarking Lead — `Hao Zhou`
-- Evaluation & Analysis Lead — `Joao Vitor Macambira Donaton`
+RQ3: how does KV-cache management affect time to first token and response
+quality in multi-turn workloads with long system prompts? Our completed study
+varies automatic prefix caching within vLLM across five models and four complete
+benchmark source splits. Earlier turns use fixed reference answers.
 
----
+**Team:** Andrew Trautzsch (Infrastructure & Container), Hao Zhou
+(Inference & Benchmarking), Joao Vitor Macambira Donaton (Evaluation & Analysis).
 
-## Connecting
+## Start here
 
-Login shell note: the cluster drops you into `sh` (dash). Run `bash` first so
-normal bash builtins and our scripts behave as expected.
+- [Full experiment and reproduction commands](rq3/README.md)
+- [Compact five-model results and metric definitions](rq3/results/README.md)
+- [Sampled workload generator](benchmark-data/README.md)
+- [Evaluator interfaces and scoring rules](evaluators/README.md)
+- [Framework usage](FRAMEWORK_README.md)
+- [Integration validation and provenance](docs/RQ3_INTEGRATION.md)
 
-```vpn
-# 1. Connect to VPN
-Use global protect to connect to vpn-arc.kent.edu with _stu email
-```sh
-# 2. SSH in
-ssh <user>@<login-host>          # <-- fill in your login host / jump host
-#    (from there, hop to the assigned node if needed)
-ssh 6A-{20, 21}.arc.kent.edu
+The full experiment retains all 541 IFEval questions; the sampled generator's
+reference-bank pool contains 540. They are distinct workload entry points.
 
-# 3. switch to bash
-bash
+## Repository layout
 
-# 4. go to the repo
-cd ~/Mars/AdvOS-Project
+| Directory | Role |
+| --- | --- |
+| `benchmark-data/` | Frozen datasets, system prompts, sampled workloads and IFEval checkers |
+| `evaluators/` | GSM8K, BBH, HumanEval and IFEval scoring |
+| `scripts/` | Serving/client wrappers, streaming measurement, functional grading and GPU lock |
+| `rq3/` | Full preparation, frozen controller, monitoring, analysis and compact results |
+| `tests/` | Offline scoring, streaming, token accounting and bounded-retry checks |
+| `docker/`, `quadlet/` | Benchmark image and serving configurations |
+| `docs/` | Setup/framework documentation; older milestone notes describe historical provisioning |
+
+## CPU-only checks
+
+Build or use the benchmark image, without passing a GPU device:
+
+```bash
+podman build -f docker/Dockerfile.benchmark -t localhost/aos-benchmark:2.0 .
+podman run --rm --pull=never --network=none --userns=keep-id \
+  -e PYTHONDONTWRITEBYTECODE=1 \
+  -v "$PWD:/workspace:ro" --workdir /workspace \
+  --entrypoint python3 localhost/aos-benchmark:2.0 \
+  -B -m unittest discover -s tests -v
 ```
 
-_<fill in anything cluster-specific: VPN, key setup, jump host, etc.>_
+HumanEval execution tests require a container-test opt-in; ordinary scoring
+and streaming tests do not execute generated model programs. See the evaluator
+README for the grading sandbox.
 
----
+Rebuild the campaign summary without containers or a GPU:
 
-## Initial environment check
-
-`docs/initCheck.sh` is a read-only probe of the weeks 0–3 prerequisites
-(host/OS, GPU + driver + CUDA, cgroup v2 delegation, podman + Quadlet, CDI
-GPU device names, `/models` + `/scratch`, port block, git + python). It
-changes nothing and takes no lock.
-
-```sh
-cd ~/Mars/AdvOS-Project/docs
-bash initCheck.sh -g 1 | tee output.txt
+```bash
+python3 -B rq3/summarize_results.py --output /tmp/aos-rq3-summary
 ```
 
-- `-g 1` sets our group number (enables the port-block and `/scratch` checks).
-- `| tee output.txt` prints to the screen **and** saves a copy to `output.txt`.
-- Run it on the **GPU node** — on a login node the GPU section reports "not found".
+## Operating constraints
 
-Review any line marked `not found` / `not mounted` / `<unset>` before M1.
+Use rootless containers, published CDI devices, allocated GPU/port reservations
+and the cluster's current storage rules. Do not change driver state. The project
+lock coordinates cooperating controllers; witnesses detect other GPU users.
+Weights, caches and new experiment outputs belong outside Git. Prepare model
+access and local images separately before starting a full run.
 
----
-
-## Current status (weeks 0–3 blockers)
-
-Confirmed healthy on 6A-20: NVIDIA A40, driver 580.173.02, CUDA 13.0,
-cgroup v2 unified with `cpu memory pids` delegated, port block free.
-
-Waiting on staff provisioning (no root, no module system on the node):
-- [ ] **podman** (brings Quadlet) — not installed
-- [ ] **nvidia-container-toolkit** + published **CDI spec** (`nvidia.com/gpu`) — not present
-- [ ] **subuid/subgid** range for our user — not set (needed for rootless)
-- [ ] `/models` (read-only) and `/scratch/aos/g1` — not mounted yet
-
-Later-milestone items (M5 / reservations): `aosctl`, `aosrun`, booked slots.
-
----
-
-## Repo layout
-
-```
-AdvOS-Project/
-├── README.md              # this file
-├── docs/
-│   ├── initCheck.sh       # read-only environment check
-│   └── output.txt         # committed check output (M0 artifact)
-├── quadlet/               # Podman Quadlet unit files (M1/M2)
-├── bench/                 # benchmark queries + harness (M3)
-└── eval/                  # rubric + labels (M4)
-```
-
-## Cluster rules (do not violate)
-
-- Write outputs to `/scratch/aos/g1/` **only**. `/models` is read-only.
-- Do **not** commit model weights or scratch outputs to git (see `.gitignore`).
-- Never change driver state directly — use `aosctl` inside a reservation.
-- Measurement runs go through `aosrun measure` (holds the node lock); use
-  `CLOCK_MONOTONIC` for all timing.# AdvOS-Project
-Fall 2026 Advanced Operating Systems Project
+There is one independent run per configuration; human ratings are pending.
+Automatic scores do not establish quality equivalence or cross-date stability.
+The primary controlled comparison is OFF versus ON within each model.

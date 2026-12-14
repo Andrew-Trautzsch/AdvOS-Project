@@ -54,11 +54,21 @@ interface using only the standard library. Generate data with
 `python3 benchmark-data/create-jsons.py --benchmark bbh` and use
 `--evaluator-file evaluators/bbh.py` with the resulting BBH JSONL file.
 
-The last nonempty response line must be `FINAL: <answer>`. The answer is compared
-to the reference after whitespace normalization only; case, punctuation, and
-word order remain significant. Missing or malformed final lines count as wrong.
-This supports all target shapes in the downloaded BBH data, without reducing
-answers to numbers or searching the reasoning for a matching reference.
+Scoring protocol: `bbh-choice-label-v1`. For choice references such as `(E)`,
+`FINAL: (E) Ana finished third` and the single-line answer
+`(E) Ana finished third` both select E and count as correct. A leading choice
+label is required; wrong labels, several labels, and reasoning that merely
+mentions the reference do not count as correct. Label case is normalized.
+
+Other target shapes (Yes/No, True/False, numbers, bracket sequences, word lists,
+and free text) retain the existing `FINAL: <answer>` exact-match protocol after
+whitespace normalization. Their case, punctuation, and word order remain
+significant. No Yes/True conversion or numeric/word-order repair is performed.
+
+The usual `correct` field uses the rule above. The existing runner saves
+`strict_correct`, `strict_extracted_answer`, `answer_kind`, and
+`scoring_protocol` in `evaluation_details`; strict correctness preserves the
+previous FINAL-line exact-match rule. Old experiment outputs are not rewritten.
 
 Earlier replay answers use fixed targets, not invented explanations. BBH task
 labels are retained in `bbh_task`; `item_id` maps runner results back to the
@@ -98,18 +108,15 @@ histories are separate replay items. Request errors are excluded from scored
 accuracy and reported separately; truncated outputs are also reported.
 Some longer problems may require a larger output/context limit.
 
-Offline tests:
-
-```bash
-python3 -m unittest discover -s tests -p 'test_humaneval*.py' -v
-```
+Completion-extraction and deferred-scoring checks are included in the combined
+offline scoring suite documented under "Evaluator verification" below.
 
 Opt-in container tests verify all 164 canonical solutions plus incorrect code,
 syntax errors, and timeouts (run on the server with the existing benchmark image):
 
 ```bash
-HUMANEVAL_CONTAINER_TESTS=1 python3 -m unittest discover \
-  -s tests -p test_humaneval_container.py -v
+AOS_EVALUATOR_CONTAINER_TESTS=1 python3 -B -m unittest discover \
+  -s tests -p test_humaneval_execution.py -v
 ```
 
 Original dataset/tests: https://github.com/openai/human-eval
@@ -159,5 +166,32 @@ Test inside the rebuilt image:
 
 ```bash
 podman run --rm --network=none -v "$PWD:/workspace" --entrypoint python \
-  aos-benchmark:2.0 -m unittest discover -s tests -p test_ifeval.py -v
+  aos-benchmark:2.0 -B -m unittest discover -s tests -p test_scoring.py -v
 ```
+
+## Evaluator verification
+
+Run the combined offline suite in the existing client image, without a GPU:
+
+```bash
+podman run --rm --pull=never --network=none \
+  -v "$PWD:/workspace:ro" -w /workspace --entrypoint python3 \
+  localhost/aos-benchmark:2.0 -B -m unittest discover \
+  -s tests -p test_scoring.py -v
+```
+
+It checks BBH extraction boundaries and all 6,511 targets across 27 tasks,
+all 1,319 GSM8K numeric references, HumanEval completion extraction and deferred
+grading, known IFEval positive/negative cases, official checker checksums, and
+the 540-response frozen IFEval bank. No inference requests are sent.
+
+Run functional HumanEval verification from the host with the configured runtime:
+
+```bash
+AOS_EVALUATOR_CONTAINER_TESTS=1 python3 -B -m unittest discover \
+  -s tests -p test_humaneval_execution.py -v
+```
+
+This tests all 164 canonical completions, equivalent and incorrect code, syntax
+errors, and timeouts in disposable restricted containers. Use the `.graded`
+summary for HumanEval quality, not the intentionally unscored inference summary.

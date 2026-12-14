@@ -1,0 +1,29 @@
+{
+  "model": "Phi-4-mini-instruct",
+  "arms": {
+    "off": {
+      "n": 68280,
+      "accuracy": 0.44553309900410076,
+      "ttft_ms": 178.8769742101201,
+      "throughput": 1.106855535847339,
+      "goodput": 1.0799622532760045,
+      "quality_goodput": 0.4919087761465657,
+      "cached_fraction": 0.0
+    },
+    "on": {
+      "n": 68280,
+      "accuracy": 0.4468072642062097,
+      "ttft_ms": 75.55901907277388,
+      "throughput": 1.227036847674994,
+      "goodput": 1.1978704621480973,
+      "quality_goodput": 0.5472785612052471,
+      "cached_fraction": 0.7974805228390095
+    }
+  },
+  "quality_declined_datasets": [
+    "humaneval"
+  ],
+  "ttft_improved_pairs": 32,
+  "paired_configurations": 32,
+  "independent_repetitions": 1
+}

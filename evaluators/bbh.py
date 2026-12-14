@@ -1,7 +1,9 @@
-"""Adapted BBH exact-match scoring and fixed-reference multi-turn replay.
+"""Adapted BBH answer scoring and fixed-reference multi-turn replay.
 
-Require FINAL: <answer> on the last nonempty line. Normalize whitespace only;
-case, punctuation, choice parentheses, and word order remain significant.
+For choice references, accept an unambiguous leading (A) label with optional
+option text on the FINAL line or in a single-line answer. Other target shapes
+retain exact matching after whitespace normalization. Record the original
+FINAL-line exact-match result separately for every response.
 This is a custom chat/replay protocol, not the original BBH few-shot protocol.
 """
 
@@ -14,6 +16,9 @@ ANSWER_INSTRUCTION = (
     " choice parentheses when applicable. Do not write anything after the FINAL line."
 )
 FINAL_PATTERN = re.compile(r"FINAL:\s*(.+)", re.IGNORECASE)
+CHOICE_REFERENCE = re.compile(r"\([A-Za-z]\)")
+CHOICE_ANSWER = re.compile(r"\(([A-Za-z])\)(.*)")
+SCORING_PROTOCOL = "bbh-choice-label-v1"
 
 
 def normalize_answer(value):
@@ -29,6 +34,23 @@ def extract_answer(text):
     return normalize_answer(match.group(1)) if match else None
 
 
+def extract_choice(text, final_answer):
+    """Read only the declared final answer, never search preceding reasoning."""
+    answer = final_answer
+    if answer is None and isinstance(text, str):
+        lines = [line.strip() for line in text.splitlines() if line.strip()]
+        if len(lines) == 1:
+            answer = lines[0]
+    match = CHOICE_ANSWER.fullmatch(answer) if answer else None
+    if not match:
+        return None
+    suffix = match.group(2).strip()
+    # A FINAL line naming several choices is not an unambiguous selection.
+    if CHOICE_REFERENCE.search(suffix) or re.match(r"(?:or|and)\b|[/|]", suffix, re.IGNORECASE):
+        return None
+    return "(" + match.group(1).upper() + ")"
+
+
 def get_gold(item):
     evaluation = item.get("evaluation")
     if evaluation is not None:
@@ -42,8 +64,16 @@ def get_gold(item):
 
 
 def evaluate(item, model_answer):
-    answer = extract_answer(model_answer)
-    return {"extracted_answer": answer or "", "correct": answer == get_gold(item)}
+    strict_answer = extract_answer(model_answer)
+    gold = get_gold(item)
+    is_choice = CHOICE_REFERENCE.fullmatch(gold) is not None
+    answer = extract_choice(model_answer, strict_answer) if is_choice else strict_answer
+    reference = gold.upper() if is_choice else gold
+    return {"extracted_answer": answer or "", "correct": answer == reference,
+            "strict_correct": strict_answer == gold,
+            "strict_extracted_answer": strict_answer or "",
+            "answer_kind": "choice" if is_choice else "exact",
+            "scoring_protocol": SCORING_PROTOCOL}
 
 
 def build_prompt(item):

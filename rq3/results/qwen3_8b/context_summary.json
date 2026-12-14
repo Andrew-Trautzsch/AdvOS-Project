@@ -1,0 +1,16 @@
+{
+  "checked_inputs": 34140,
+  "distinct_serialized_conversations": 27306,
+  "tokenizer_revision": "b968826d9c46dd6066d109eabc6255188de91218",
+  "transformers_version": "5.16.1",
+  "enable_thinking": false,
+  "max_input_tokens": 4795,
+  "max_required_context_tokens": 6843,
+  "selected_max_model_len": 8192,
+  "minimum_headroom_tokens": 1349,
+  "all_inputs_fit_selected_limit": true,
+  "inputs_exceeding_4096": 1158,
+  "elapsed_s_including_python_imports": 258.0969836767763,
+  "inference_requests_sent": 0,
+  "model_weights_loaded": false
+}

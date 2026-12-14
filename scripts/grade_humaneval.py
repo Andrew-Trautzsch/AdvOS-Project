@@ -18,6 +18,7 @@ import uuid
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from evaluators.humaneval import extract_completion, get_evaluation
+from scripts.ascii_records import decode_csv_row, encode_csv_row
 
 
 class GradingError(RuntimeError):
@@ -107,7 +108,7 @@ def load_inputs(input_path, results_path):
         required = {"item_id", "model_answer", "error", "prompt", "correct", "finish_reason"}
         if not required.issubset(fields):
             raise ValueError("Results CSV is missing runner fields: " + ", ".join(sorted(required - set(fields))))
-        rows = list(reader)
+        rows = [decode_csv_row(row) for row in reader]
     if not rows:
         raise ValueError("Results CSV is empty")
     for row in rows:
@@ -195,7 +196,7 @@ def main():
         with output.open("x", newline="", encoding="utf-8") as target:
             writer = csv.DictWriter(target, fieldnames=fields)
             writer.writeheader()
-            writer.writerows(reports)
+            writer.writerows(encode_csv_row(row) for row in reports)
         with summary_path.open("x", encoding="utf-8") as target:
             json.dump(summary, target, indent=2)
             target.write("\n")

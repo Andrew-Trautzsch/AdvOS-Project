@@ -1,0 +1,193 @@
+{
+  "host": "6a-20.arc.kent.edu",
+  "model_id": "meta-llama/Llama-3.1-8B-Instruct",
+  "model_revision": "0e9e39f249a16976918f6564b8830bc894c89659",
+  "vllm_image": "sha256:9633707a61fc4c539c3c78fd65dc622462ff2914602ca3c13f6641e04f75e875",
+  "benchmark_image": "sha256:4fe4488feff1399bfd2e0f01b9358471871c664397779899e0b778d1a7b5a5dd",
+  "dtype": "bfloat16",
+  "gpu_memory_utilization": 0.75,
+  "host_memory_limit": "8g",
+  "host_cpu_limit": 8,
+  "temperature": 0.7,
+  "top_p": 0.8,
+  "top_k": 20,
+  "min_p": 0.0,
+  "enable_thinking": false,
+  "replicate_seeds": [
+    42
+  ],
+  "system_prompts": {
+    "small": {
+      "words": 98,
+      "sha256": "a63753b176bb8853cfbf597de9e9c7bf269b79b987015ac1f62e5e47586cbf22"
+    },
+    "verylarge": {
+      "words": 1855,
+      "sha256": "01b94b66ecaeeea5742925edbf79cc36b22030ecf908a586412d87f2808b3007"
+    }
+  },
+  "slo": {
+    "ttft_ms": 1000,
+    "tpot_ms": 100,
+    "end_to_end_ms": 60000,
+    "quality_goodput": "Correct, error-free, untruncated responses meeting every declared latency threshold per timed inference second."
+  },
+  "cache_order": [
+    "on",
+    "off"
+  ],
+  "terminal_token_ids": [
+    128001,
+    128008,
+    128009
+  ],
+  "max_model_len": 8192,
+  "cache_isolation": "A unique cache_salt per measurement cell; shared within that cell. OFF and ON use the same frozen questions. Validate salt isolation from the installed source and server metrics before using grouped server processes.",
+  "source_commit": "73db3b263a3804d9caa83e55d8bc068428c6ddfa",
+  "inputs": {
+    "gsm8k_small_recent": {
+      "dataset": "gsm8k",
+      "system_prompt_size": "small",
+      "history": "recent",
+      "relative_input": "workspace/inputs/gsm8k_small_recent.jsonl",
+      "requests": 1319,
+      "max_tokens": 512,
+      "sha256": "c875b02f28e3ed3a7c2d86fdfbb853913ba2720472dbc44b02ca8fc18dfaff07"
+    },
+    "gsm8k_small_full": {
+      "dataset": "gsm8k",
+      "system_prompt_size": "small",
+      "history": "full",
+      "relative_input": "workspace/inputs/gsm8k_small_full.jsonl",
+      "requests": 1319,
+      "max_tokens": 512,
+      "sha256": "a758eef5f54726e7e3db950e5c7cc83f94b6724452b63cc5dbf83650fde8de49"
+    },
+    "gsm8k_verylarge_recent": {
+      "dataset": "gsm8k",
+      "system_prompt_size": "verylarge",
+      "history": "recent",
+      "relative_input": "workspace/inputs/gsm8k_verylarge_recent.jsonl",
+      "requests": 1319,
+      "max_tokens": 512,
+      "sha256": "3939b78dc1f4ebbc652d6bb6ec69877de9c99bdf785df71062881dee329437ae"
+    },
+    "gsm8k_verylarge_full": {
+      "dataset": "gsm8k",
+      "system_prompt_size": "verylarge",
+      "history": "full",
+      "relative_input": "workspace/inputs/gsm8k_verylarge_full.jsonl",
+      "requests": 1319,
+      "max_tokens": 512,
+      "sha256": "5e484741c1f4f003022f5adf18506aac2f5ad7c54e690283b744e55341c97252"
+    },
+    "bbh_small_recent": {
+      "dataset": "bbh",
+      "system_prompt_size": "small",
+      "history": "recent",
+      "relative_input": "workspace/inputs/bbh_small_recent.jsonl",
+      "requests": 6511,
+      "max_tokens": 512,
+      "sha256": "18843bd978d43b1eb7a41e26fe75fc8572d09e27cfbf97277bfdc350319f7c00"
+    },
+    "bbh_small_full": {
+      "dataset": "bbh",
+      "system_prompt_size": "small",
+      "history": "full",
+      "relative_input": "workspace/inputs/bbh_small_full.jsonl",
+      "requests": 6511,
+      "max_tokens": 512,
+      "sha256": "99171cc25aeb7e10c221fb4c50636c68f265d01566b27c3c9dbb8f91f6d5f9bc"
+    },
+    "bbh_verylarge_recent": {
+      "dataset": "bbh",
+      "system_prompt_size": "verylarge",
+      "history": "recent",
+      "relative_input": "workspace/inputs/bbh_verylarge_recent.jsonl",
+      "requests": 6511,
+      "max_tokens": 512,
+      "sha256": "13077195acdf501506b0be7289e6a991cc6e7264ba4fcb71a17da9d613d2bc2f"
+    },
+    "bbh_verylarge_full": {
+      "dataset": "bbh",
+      "system_prompt_size": "verylarge",
+      "history": "full",
+      "relative_input": "workspace/inputs/bbh_verylarge_full.jsonl",
+      "requests": 6511,
+      "max_tokens": 512,
+      "sha256": "bba241a2c94af7778ea8410e7dfd64292115c897470c5374fcc091e38e4f1a5e"
+    },
+    "humaneval_small_recent": {
+      "dataset": "humaneval",
+      "system_prompt_size": "small",
+      "history": "recent",
+      "relative_input": "workspace/inputs/humaneval_small_recent.jsonl",
+      "requests": 164,
+      "max_tokens": 1024,
+      "sha256": "3e2eb215c8224537ca1e773dff22923d89acb093c39017d9516a650a63612e75"
+    },
+    "humaneval_small_full": {
+      "dataset": "humaneval",
+      "system_prompt_size": "small",
+      "history": "full",
+      "relative_input": "workspace/inputs/humaneval_small_full.jsonl",
+      "requests": 164,
+      "max_tokens": 1024,
+      "sha256": "b88297df1633ca741fc1776255082cac09f1c34c91e73db9817a76d0ef8dd03e"
+    },
+    "humaneval_verylarge_recent": {
+      "dataset": "humaneval",
+      "system_prompt_size": "verylarge",
+      "history": "recent",
+      "relative_input": "workspace/inputs/humaneval_verylarge_recent.jsonl",
+      "requests": 164,
+      "max_tokens": 1024,
+      "sha256": "f81ea7dbde3ff1aa107650e5bbe3f854a94c7e9067fd59cbf33530c7b6c01f57"
+    },
+    "humaneval_verylarge_full": {
+      "dataset": "humaneval",
+      "system_prompt_size": "verylarge",
+      "history": "full",
+      "relative_input": "workspace/inputs/humaneval_verylarge_full.jsonl",
+      "requests": 164,
+      "max_tokens": 1024,
+      "sha256": "e85a5852cf64a89df987dcbfd5fedfcd7e3dab1f910b1428ff72633690ea0c55"
+    },
+    "ifeval_small_recent": {
+      "dataset": "ifeval",
+      "system_prompt_size": "small",
+      "history": "recent",
+      "relative_input": "workspace/inputs/ifeval_small_recent.jsonl",
+      "requests": 541,
+      "max_tokens": 2048,
+      "sha256": "5234f3d1752d2ebe723dcccb80e1662a21705ac82ee4b375d5832164c827e63a"
+    },
+    "ifeval_small_full": {
+      "dataset": "ifeval",
+      "system_prompt_size": "small",
+      "history": "full",
+      "relative_input": "workspace/inputs/ifeval_small_full.jsonl",
+      "requests": 541,
+      "max_tokens": 2048,
+      "sha256": "9f48c59ea053c16ff27f360b7dee69636155749f6023575bf2d7deaa5832d198"
+    },
+    "ifeval_verylarge_recent": {
+      "dataset": "ifeval",
+      "system_prompt_size": "verylarge",
+      "history": "recent",
+      "relative_input": "workspace/inputs/ifeval_verylarge_recent.jsonl",
+      "requests": 541,
+      "max_tokens": 2048,
+      "sha256": "37ddaff4af1ab3ad4198b430a0937a762888ddf17e49dca03d2cb739dda317e8"
+    },
+    "ifeval_verylarge_full": {
+      "dataset": "ifeval",
+      "system_prompt_size": "verylarge",
+      "history": "full",
+      "relative_input": "workspace/inputs/ifeval_verylarge_full.jsonl",
+      "requests": 541,
+      "max_tokens": 2048,
+      "sha256": "0cf950989fe662b5b4c39056dac8e0e95da2c819dcc633f52987f552d8dfda9b"
+    }
+  }
+}

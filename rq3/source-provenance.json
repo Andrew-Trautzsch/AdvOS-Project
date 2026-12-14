@@ -1,0 +1,53 @@
+{
+  "description": "Hashes identify actual campaign scripts before portability edits. Git records adaptations; the portable entry point was not used to produce the published measurements.",
+  "sources": {
+    "rq3/run_full.py": {
+      "experiment": "rq3_full_phi4_mini_20261129T014607Z",
+      "source_sha256": "0b415dbfaa5f0978dc07bbfc1efc46695e4eeae31d8c6364e7c5eea7f99bd550"
+    },
+    "rq3/formal_witness.py": {
+      "experiment": "rq3_full_phi4_mini_20261129T014607Z",
+      "source_sha256": "b5a51c307818d9b4df2bf59946b1160910ab2aca506a5862ae1021c1e7e45957"
+    },
+    "rq3/check_context.py": {
+      "experiment": "rq3_full_phi4_mini_20261129T014607Z",
+      "source_sha256": "fdee3f3abebb35987499a95bf73e375ae1371a69730f640a4640a339d1b2e3f9"
+    },
+    "rq3/verify_model.py": {
+      "experiment": "rq3_full_phi4_mini_20261129T014607Z",
+      "source_sha256": "ec07d5601d8687b1e7f529a36e408aea7134d840ad3860b564afbabd4adaa7da"
+    },
+    "rq3/health_probe.py": {
+      "experiment": "rq3_full_phi4_mini_20261129T014607Z",
+      "source_sha256": "d51f95a868a29b88409d56da8f59ff71e929196965c559a4e6495834cfedd2ba"
+    },
+    "rq3/recover_full.py": {
+      "experiment": "rq3_full_phi4_mini_20261129T014607Z",
+      "source_sha256": "c7613b0ca757545c0b0c06560caa0d89b1b1cb712442aa25f4620897dd133251"
+    },
+    "rq3/analyze_full.py": {
+      "experiment": "rq3_full_phi4_mini_20261129T014607Z",
+      "source_sha256": "90ac5c499d3001edca5988204be1146e8820409b52db7e7f371fe9075fb73997"
+    },
+    "rq3/collect_rq3_details.py": {
+      "experiment": "rq3_full_phi4_mini_20261129T014607Z",
+      "source_sha256": "8ff05d51fb6d5a4a85945d7d7b251ec330a45071b05faae3c2815aac62f961ee"
+    },
+    "evaluators/bbh.py": {
+      "experiment": "rq3_full_phi4_mini_20261129T014607Z",
+      "source_sha256": "8a937a4bb1be3436f74f7b0378334dc32fad08cc513ad682601311c322fdbecd"
+    },
+    "scripts/formal_client.py": {
+      "experiment": "rq3_full_phi4_mini_20261129T014607Z",
+      "source_sha256": "7acfe96d56a6d24bfb91e70f623ae2ea8d9069cace61122ec0c9c04f308caf6c"
+    },
+    "scripts/ascii_records.py": {
+      "experiment": "rq3_full_phi4_mini_20261129T014607Z",
+      "source_sha256": "b0b55906b04e53a015c9c06e69a1409a1d66dd76811d960f0f7df5d1c756d5e6"
+    },
+    "scripts/grade_humaneval.py": {
+      "experiment": "rq3_full_phi4_mini_20261129T014607Z",
+      "source_sha256": "76d542a61a6374c928387af8dcac77e6d980964a64ae8de9c471fb182d787cde"
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "model": "Gemma-3-4B-IT",
+  "arms": {
+    "off": {
+      "n": 68280,
+      "accuracy": 0.5522993555946104,
+      "ttft_ms": 184.55264764376096,
+      "throughput": 0.8065167877943684,
+      "goodput": 0.780530599552605,
+      "quality_goodput": 0.4420841215111281,
+      "cached_fraction": 0.0
+    },
+    "on": {
+      "n": 68280,
+      "accuracy": 0.551435266549502,
+      "ttft_ms": 89.14294228759519,
+      "throughput": 0.8605069016907484,
+      "goodput": 0.8392462815508496,
+      "quality_goodput": 0.47418618457844314,
+      "cached_fraction": 0.7734215335949305
+    }
+  },
+  "quality_declined_datasets": [
+    "gsm8k",
+    "bbh",
+    "humaneval",
+    "ifeval"
+  ],
+  "ttft_improved_pairs": 31,
+  "paired_configurations": 32,
+  "independent_repetitions": 1
+}
