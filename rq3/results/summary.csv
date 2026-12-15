@@ -1,0 +1,6 @@
+model,scored_requests,controller_hours,short_ttft_reduction_percent,long_ttft_reduction_percent,long_reused_tokens_percent,faster_pairs,throughput_gain_percent,quality_goodput_gain_percent
+Qwen3-8B,136560,79.97,15.36,70.79,85.75,32,8.06,9.46
+Llama-3.1-8B-Instruct,136560,83.88,16.79,72.68,86.62,32,8.17,11.1
+Mistral-7B-Instruct-v0.3,136560,51.71,4.29,16.38,17.57,30,3.06,4.43
+Gemma-3-4B-IT,136560,47.33,8.91,64.59,86.35,31,6.69,7.26
+Phi-4-mini-instruct,136560,33.72,17.64,68.58,87.97,32,10.86,11.26

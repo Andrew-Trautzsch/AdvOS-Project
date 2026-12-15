@@ -1,0 +1,29 @@
+{
+  "model": "Llama-3.1-8B-Instruct",
+  "arms": {
+    "off": {
+      "n": 68280,
+      "accuracy": 0.49657293497363797,
+      "ttft_ms": 311.94725369029,
+      "throughput": 0.445102105330531,
+      "goodput": 0.42204519047180095,
+      "quality_goodput": 0.21509357158005568,
+      "cached_fraction": 0.0
+    },
+    "on": {
+      "n": 68280,
+      "accuracy": 0.49670474516695956,
+      "ttft_ms": 123.7732944503515,
+      "throughput": 0.48144908319165564,
+      "goodput": 0.47231790916217126,
+      "quality_goodput": 0.2389688177862976,
+      "cached_fraction": 0.7770221165779929
+    }
+  },
+  "quality_declined_datasets": [
+    "gsm8k"
+  ],
+  "ttft_improved_pairs": 32,
+  "paired_configurations": 32,
+  "independent_repetitions": 1
+}

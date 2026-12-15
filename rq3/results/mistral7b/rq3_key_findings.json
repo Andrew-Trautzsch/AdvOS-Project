@@ -1,0 +1,29 @@
+{
+  "model": "Mistral-7B-Instruct-v0.3",
+  "arms": {
+    "off": {
+      "n": 68280,
+      "accuracy": 0.33683362624487406,
+      "ttft_ms": 371.11861264064146,
+      "throughput": 0.7488811877383496,
+      "goodput": 0.6751666232569575,
+      "quality_goodput": 0.22995083453606086,
+      "cached_fraction": 0.0
+    },
+    "on": {
+      "n": 68280,
+      "accuracy": 0.33692149970708846,
+      "ttft_ms": 319.41999951130634,
+      "throughput": 0.7717968781043499,
+      "goodput": 0.7056945327154478,
+      "quality_goodput": 0.24012965551331006,
+      "cached_fraction": 0.162465812711029
+    }
+  },
+  "quality_declined_datasets": [
+    "bbh"
+  ],
+  "ttft_improved_pairs": 30,
+  "paired_configurations": 32,
+  "independent_repetitions": 1
+}

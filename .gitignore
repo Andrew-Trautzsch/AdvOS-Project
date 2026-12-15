@@ -5,3 +5,11 @@ __pycache__/
 *.pyc
 # Local logs
 logs/*.log
+
+# Generated local workloads and execution records; curated summaries live in rq3/results/.
+/bench/gsm8k_rq3*.jsonl
+/results/
+/experiments/
+/hf-cache/
+/vllm-cache/
+**/private_mapping.json

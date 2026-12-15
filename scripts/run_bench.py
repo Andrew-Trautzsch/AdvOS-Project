@@ -41,6 +41,10 @@ def parse_args():
     p.add_argument("--top-k", type=int, default=None)
     p.add_argument("--seed", type=int, default=42)
     p.add_argument(
+        "--preserve-order", action="store_true",
+        help="Keep input file order instead of shuffling; use concurrency 1 for sequential replay",
+    )
+    p.add_argument(
         "--extra-request-json", default="",
         help="JSON object merged into every request for model/engine-specific non-core fields",
     )
@@ -187,6 +191,7 @@ async def run_request(session, sem, args, evaluator, item, index, item_rep, glob
         "http_status": "",
         "error": "",
         "evaluation_error": "",
+        "evaluation_details": "",
     }
 
     # The timer starts after semaphore admission. This intentionally excludes time
@@ -301,6 +306,8 @@ def evaluate_rows(evaluator, row_items):
             if correct is None:
                 correct = ""
             row["correct"] = correct
+            details = {key:value for key,value in ev.items() if key not in {"correct", "extracted_answer"}}
+            row["evaluation_details"] = json.dumps(details, ensure_ascii=False) if details else ""
         except Exception as e:
             row["evaluation_error"] = f"{type(e).__name__}: {e}"
     return (time.monotonic_ns() - eval_start) / 1_000_000_000
@@ -309,13 +316,17 @@ def evaluate_rows(evaluator, row_items):
 async def async_main(args):
     data = load_jsonl(args.input)
     evaluator = load_evaluator(args.evaluator_file)
+    validate_environment = getattr(evaluator, "validate_environment", None)
+    if callable(validate_environment):
+        validate_environment()
     global_extra = parse_extra_request_json(args.extra_request_json)
 
     jobs = []
     for rep in range(1, args.item_repetitions + 1):
         for idx, item in enumerate(data):
             jobs.append((item, idx, rep))
-    random.Random(args.seed).shuffle(jobs)
+    if not args.preserve_order:
+        random.Random(args.seed).shuffle(jobs)
 
     sem = asyncio.Semaphore(args.concurrency)
     timeout = aiohttp.ClientTimeout(total=args.timeout)
@@ -370,6 +381,7 @@ async def async_main(args):
         "workload": args.workload,
         "concurrency": args.concurrency,
         "item_repetitions": args.item_repetitions,
+        "preserve_order": args.preserve_order,
         "seed": args.seed,
         "temperature": args.temperature,
         "top_p": args.top_p,
@@ -398,6 +410,10 @@ async def async_main(args):
         "end_utc": end_wall.isoformat(),
         "output_csv": str(out),
     }
+    summarize_evaluations = getattr(evaluator, "summarize_evaluations", None)
+    if callable(summarize_evaluations):
+        summary["evaluation_metrics"] = summarize_evaluations(rows)
+
     summary_out = Path(args.summary_output)
     summary_out.parent.mkdir(parents=True, exist_ok=True)
     summary_out.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")

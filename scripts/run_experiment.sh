@@ -15,6 +15,7 @@ INPUT=""
 EVALUATOR_FILE=""
 CONCURRENCY=""
 ITEM_REPETITIONS="1"
+PRESERVE_ORDER="0"
 MAX_TOKENS="256"
 TEMPERATURE="0"
 TOP_P=""
@@ -42,11 +43,14 @@ Usage:
     --input RELATIVE_JSONL \
     --evaluator-file RELATIVE_PY \
     --concurrency N \
-    [--item-repetitions N] [--max-tokens N] [--temperature FLOAT]
+    [--item-repetitions N] [--preserve-order] [--max-tokens N] [--temperature FLOAT]
     [--top-p FLOAT] [--top-k N] [--extra-request-json JSON]
     [--seed N] [--request-timeout SECONDS] [--tag NAME]
     [--url URL] [--health-url URL] [--benchmark-image IMAGE]
     [--overwrite] [--dry-run] [--strict-gpu]
+
+  --preserve-order  keep input file order; use --concurrency 1 for sequential replay
+  HumanEval (evaluators/humaneval.py) is automatically graded after timed inference.
 
   --strict-gpu  abort (exit 5) on a foreign GPU process instead of keeping
                 the run and marking it measurement_valid=false
@@ -64,6 +68,7 @@ while [[ $# -gt 0 ]]; do
     --evaluator-file) EVALUATOR_FILE="$2"; shift 2 ;;
     --concurrency) CONCURRENCY="$2"; shift 2 ;;
     --item-repetitions) ITEM_REPETITIONS="$2"; shift 2 ;;
+    --preserve-order) PRESERVE_ORDER="1"; shift ;;
     --max-tokens) MAX_TOKENS="$2"; shift 2 ;;
     --temperature) TEMPERATURE="$2"; shift 2 ;;
     --top-p) TOP_P="$2"; shift 2 ;;
@@ -105,6 +110,15 @@ EVALUATOR_HOST="$ROOT/$EVALUATOR_FILE"
 [[ -f "$INPUT_HOST" ]] || { echo "ERROR: Dataset not found: $INPUT_HOST" >&2; exit 1; }
 [[ -f "$EVALUATOR_HOST" ]] || { echo "ERROR: Evaluator not found: $EVALUATOR_HOST" >&2; exit 1; }
 
+AUTO_GRADE_HUMANEVAL="0"
+if [[ "$EVALUATOR_HOST" -ef "$ROOT/evaluators/humaneval.py" ]]; then
+  AUTO_GRADE_HUMANEVAL="1"
+  for f in "$ROOT/scripts/grade_humaneval.py" "$ROOT/evaluators/humaneval_worker.py"; do
+    [[ -f "$f" ]] || { echo "ERROR: HumanEval grading file not found: $f" >&2; exit 1; }
+  done
+  command -v python3 >/dev/null || { echo "ERROR: HumanEval grading requires host python3." >&2; exit 1; }
+fi
+
 mkdir -p "$ROOT/results" "$ROOT/logs"
 slugify(){ printf '%s' "$1" | tr '/: ' '---' | tr -cd '[:alnum:]_.-'; }
 if [[ -z "$TAG" ]]; then
@@ -115,9 +129,15 @@ RESULT_CSV="$ROOT/results/${TAG}.csv"
 GPU_CSV="$ROOT/results/${TAG}_gpu.csv"
 META_FILE="$ROOT/results/${TAG}.meta.txt"
 SUMMARY_JSON="$ROOT/results/${TAG}.summary.json"
+GRADED_CSV="$ROOT/results/${TAG}.graded.csv"
+GRADED_SUMMARY="$ROOT/results/${TAG}.graded.summary.json"
+OUTPUT_FILES=("$RESULT_CSV" "$GPU_CSV" "$META_FILE" "$SUMMARY_JSON")
+if [[ "$AUTO_GRADE_HUMANEVAL" == "1" ]]; then
+  OUTPUT_FILES+=("$GRADED_CSV" "$GRADED_SUMMARY")
+fi
 
 if [[ "$OVERWRITE" != "1" ]]; then
-  for f in "$RESULT_CSV" "$GPU_CSV" "$META_FILE" "$SUMMARY_JSON"; do
+  for f in "${OUTPUT_FILES[@]}"; do
     if [[ -e "$f" ]]; then
       echo "ERROR: Output already exists: $f" >&2
       echo "Use a different --tag or explicitly pass --overwrite." >&2
@@ -138,6 +158,8 @@ Dataset          : $INPUT
 Evaluator        : $EVALUATOR_FILE
 Concurrency      : $CONCURRENCY
 Item repetitions : $ITEM_REPETITIONS
+Preserve order   : $PRESERVE_ORDER
+HumanEval grading: $AUTO_GRADE_HUMANEVAL
 Max tokens       : $MAX_TOKENS
 Temperature      : $TEMPERATURE
 Top-p            : ${TOP_P:-engine-default}
@@ -246,6 +268,8 @@ evaluator_sha256=$EVALUATOR_SHA256
 run_bench_sha256=$RUN_BENCH_SHA256
 concurrency=$CONCURRENCY
 item_repetitions=$ITEM_REPETITIONS
+preserve_order=$PRESERVE_ORDER
+humaneval_auto_grade=$AUTO_GRADE_HUMANEVAL
 max_tokens=$MAX_TOKENS
 temperature=$TEMPERATURE
 top_p=${TOP_P:-}
@@ -307,6 +331,7 @@ BENCH_ARGS=(
   --seed "$SEED"
   --timeout "$REQUEST_TIMEOUT"
 )
+[[ "$PRESERVE_ORDER" == "1" ]] && BENCH_ARGS+=(--preserve-order)
 [[ -n "$TOP_P" ]] && BENCH_ARGS+=(--top-p "$TOP_P")
 [[ -n "$TOP_K" ]] && BENCH_ARGS+=(--top-k "$TOP_K")
 [[ -n "$EXTRA_REQUEST_JSON" ]] && BENCH_ARGS+=(--extra-request-json "$EXTRA_REQUEST_JSON")
@@ -335,8 +360,38 @@ if [[ "$STATUS" -ne 0 ]]; then
   exit "$STATUS"
 fi
 
+# GPU monitoring and inference timing have already ended above. Grade only
+# after a successful client run; preserve the original CSV and timing summary.
+if [[ "$AUTO_GRADE_HUMANEVAL" == "1" ]]; then
+  echo "===== HUMANEVAL FUNCTIONAL GRADING ====="
+  if [[ "$OVERWRITE" == "1" ]]; then
+    rm -f "$GRADED_CSV" "$GRADED_SUMMARY"
+  fi
+  if python3 "$ROOT/scripts/grade_humaneval.py" \
+      --input "$INPUT_HOST" \
+      --results "$RESULT_CSV" \
+      --output "$GRADED_CSV" \
+      --summary-output "$GRADED_SUMMARY" \
+      --runtime podman \
+      --image "$BENCH_IMAGE"; then
+    GRADING_STATUS=0
+  else
+    GRADING_STATUS=$?
+  fi
+  echo "humaneval_grading_exit_code=$GRADING_STATUS" >> "$META_FILE"
+  if [[ "$GRADING_STATUS" -ne 0 ]]; then
+    echo "ERROR: inference completed, but HumanEval grading failed (exit $GRADING_STATUS)." >&2
+    echo "Inference results are preserved: $RESULT_CSV" >&2
+    exit "$GRADING_STATUS"
+  fi
+fi
+
 echo "===== EXPERIMENT COMPLETE ====="
 echo "Results : $RESULT_CSV"
 echo "GPU log : $GPU_CSV"
 echo "Metadata: $META_FILE"
 echo "Summary : $SUMMARY_JSON"
+if [[ "$AUTO_GRADE_HUMANEVAL" == "1" ]]; then
+  echo "Graded  : $GRADED_CSV"
+  echo "Correctness summary: $GRADED_SUMMARY"
+fi
